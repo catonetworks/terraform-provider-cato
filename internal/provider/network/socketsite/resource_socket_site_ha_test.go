@@ -48,7 +48,7 @@ func TestSocketSiteCreateSecondaryVSocket(t *testing.T) {
 			secondary: map[string]string{"interface_ip": "10.51.0.132", "floating_ip": "10.51.0.133"},
 			input:     map[string]any{"interfaceIp": "10.51.0.132", "floatingIp": "10.51.0.133"},
 		},
-		"GCP Cloud Router": {
+		"GCP Cloud Router before VM registration": {
 			connection: "SOCKET_GCP1500", model: "GCP", cloud: "gcp",
 			secondary:   map[string]string{"interface_ip": "10.51.0.132", "load_balancer_ip": "10.51.0.133"},
 			input:       map[string]any{"interfaceIp": "10.51.0.132", "loadBalancerIp": "10.51.0.133"},
@@ -277,14 +277,22 @@ func newSocketSiteHATestClient(t *testing.T, model string, ha bool, failOperatio
 ) (client *catoclient.Service, captured <-chan socketSiteGraphQLRequest) {
 	t.Helper()
 
+	pendingRegistration := models.SocketRegistrationStatusAssignedSitePendingRegister
 	sockets := map[string]any{
 		"primarySocketConfiguration": map[string]any{
-			"serial": "primary-serial", "managementIp": "10.51.0.129", "socketInfo": map[string]any{"isPrimary": true, "model": model, "platform": model},
+			"serial":       "primary-serial",
+			"managementIp": "10.51.0.129",
+			"socketInfo": map[string]any{
+				"isPrimary": true, "model": model, "platform": model, "registrationStatus": pendingRegistration,
+			},
 		},
 	}
 	if ha {
 		sockets["secondarySocketConfiguration"] = map[string]any{
-			"serial": "secondary-serial", "socketInfo": map[string]any{"isPrimary": false, "model": model, "platform": model},
+			"serial": "secondary-serial",
+			"socketInfo": map[string]any{
+				"isPrimary": false, "model": model, "platform": model, "registrationStatus": pendingRegistration,
+			},
 		}
 	}
 	socketData, err := json.Marshal(sockets)

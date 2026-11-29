@@ -316,6 +316,21 @@ func TestSocketSiteCleanupCreatedSocketSiteError(t *testing.T) {
 	}
 }
 
+func TestRemoveSocketSiteRetriesUntilSocketDisconnects(t *testing.T) {
+	t.Parallel()
+
+	const apiError = "Can't delete the Socket. Disconnect the Socket and try again."
+	client := mocks.NewSocketSiteClient(t)
+	client.EXPECT().SiteRemoveSite(mock.Anything, "site-123", "account-123").
+		Return(nil, errors.New(apiError)).Once()
+	client.EXPECT().SiteRemoveSite(mock.Anything, "site-123", "account-123").
+		Return(&cato_go_sdk.SiteRemoveSite{}, nil).Once()
+
+	if err := removeSocketSiteWithRetry(t.Context(), client, "site-123", "account-123"); err != nil {
+		t.Fatalf("delete failed after disconnect: %v", err)
+	}
+}
+
 func TestSocketSiteConfigureCloudRouterAfterCreateCleansUpOnError(t *testing.T) {
 	t.Parallel()
 

@@ -1,0 +1,16 @@
+--- a/main.tf
++++ b/main.tf
+@@ -247,11 +246,0 @@
+-# Cato assigns both serials up front. The primary VM still needs time to
+-# boot and register before the secondary VM attempts registration.
+-resource "time_sleep" "primary_vsocket_upgrade_delay" {
+-  count           = var.ha ? 1 : 0
+-  depends_on      = [google_compute_instance.primary_vsocket]
+-  create_duration = "7m"
+-  triggers = {
+-    primary_instance_id = google_compute_instance.primary_vsocket.instance_id
+-  }
+-}
+-
+@@ -272 +260,0 @@
+-  depends_on   = [time_sleep.primary_vsocket_upgrade_delay]
