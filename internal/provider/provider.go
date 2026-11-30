@@ -11,6 +11,7 @@ import (
 
 	cato "github.com/catonetworks/cato-go-sdk"
 	"github.com/hashicorp/go-retryablehttp"
+	"github.com/hashicorp/terraform-plugin-framework/action"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
@@ -64,6 +65,7 @@ import (
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/network/networkrange"
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/network/secondaryawsvsocket"
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/network/secondaryazurevsocket"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/network/socketpassword"
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/network/socketsite"
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/network/wifissid"
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/policy/access/alwaysonindex"
@@ -150,7 +152,8 @@ import (
 )
 
 var (
-	_ provider.Provider = &catoProvider{}
+	_ provider.Provider            = &catoProvider{}
+	_ provider.ProviderWithActions = &catoProvider{}
 )
 
 const (
@@ -600,6 +603,7 @@ func (p *catoProvider) Configure(ctx context.Context, req provider.ConfigureRequ
 
 	resp.DataSourceData = dataSourceData
 	resp.ResourceData = dataSourceData
+	resp.ActionData = dataSourceData
 
 	if !versionCheckDisabled {
 		p.warnIfNewVersionAvailable(ctx, resp, time.Duration(*versionCheckTimeoutSeconds)*time.Second)
@@ -672,6 +676,12 @@ func (p *catoProvider) cleanupDrafts(ctx context.Context, d *catoclient.Service)
 			return // no policy draft to discard; OK
 		}
 		tflog.Error(ctx, "failed to discard draft private-access policy", map[string]any{"errors": errors})
+	}
+}
+
+func (p *catoProvider) Actions(_ context.Context) []func() action.Action {
+	return []func() action.Action{
+		func() action.Action { return socketpassword.NewAction(p.version) },
 	}
 }
 
