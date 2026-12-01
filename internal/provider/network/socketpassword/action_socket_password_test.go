@@ -9,7 +9,9 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/action"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -29,8 +31,12 @@ func TestInvokeSocketPasswordUpdate(t *testing.T) {
 		httpStatus int
 		body       string
 		wantError  string
+		by         string
+		input      string
 	}{
 		{name: "updated", httpStatus: 200, body: `{"data":{"networkConfig":{"socketWebUi":{"updatePassword":{"passwordStatus":{"passwordStatus":"CONFIGURED"}}}}}}`},
+		{name: "updated by name", by: "NAME", input: "npl2", httpStatus: 200, body: `{"data":{"networkConfig":{"socketWebUi":{"updatePassword":{"passwordStatus":{"passwordStatus":"CONFIGURED"}}}}}}`},
+		{name: "ambiguous name", by: "NAME", input: "npl2", httpStatus: 200, body: `{"errors":[{"extensions":{"code":"INVALID_SOCKET_REFERENCE"}}]}`, wantError: "unambiguous Socket ID or exact name"},
 		{name: "incorrect password", httpStatus: 200, body: `{"errors":[{"message":"` + current + `","extensions":{"code":"WRONG_CURRENT_PASSWORD"}}]}`, wantError: "the current Socket WebUI password is incorrect"},
 		{name: "policy rejected", httpStatus: 200, body: `{"errors":[{"message":"` + replacement + `","extensions":{"code":"PASSWORD_POLICY_REJECTED"}}]}`, wantError: "the new password does not meet the Socket password policy"},
 		{name: "unrecognized error", httpStatus: 200, body: `{"errors":[{"message":"` + current + `","extensions":{"code":"` + replacement + `"}}]}`, wantError: uncertainOutcome},
@@ -40,6 +46,15 @@ func TestInvokeSocketPasswordUpdate(t *testing.T) {
 		{name: "redirect", httpStatus: 307, wantError: uncertainOutcome},
 	} {
 		t.Run(test.name, func(t *testing.T) {
+			var id any
+			var ref types.Object
+			by, input := test.by, test.input
+			if by == "" {
+				by, input = "ID", "socket-test"
+				id, ref = input, types.ObjectNull(socketReferenceTypes)
+			} else {
+				ref = socketRefValue(types.StringValue(by), types.StringValue(input))
+			}
 			var requests atomic.Int32
 			server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				requests.Add(1)
@@ -64,7 +79,7 @@ func TestInvokeSocketPasswordUpdate(t *testing.T) {
 				assert.Equal(t, map[string]any{
 					"accountId": "account-test",
 					"input": map[string]any{
-						"socket":          map[string]any{"by": "ID", "input": "socket-test"},
+						"socket":          map[string]any{"by": by, "input": input},
 						"currentPassword": current,
 						"newPassword":     replacement,
 					},
@@ -85,7 +100,7 @@ func TestInvokeSocketPasswordUpdate(t *testing.T) {
 			}}, &configured)
 			require.False(t, configured.Diagnostics.HasError())
 			var response action.InvokeResponse
-			update.Invoke(t.Context(), actionRequest(t, update, "socket-test"), &response)
+			update.Invoke(t.Context(), actionRequest(t, update, id, ref), &response)
 			assert.EqualValues(t, 1, requests.Load())
 
 			if test.wantError == "" {
@@ -107,16 +122,25 @@ func TestInvokeSocketPasswordUpdate(t *testing.T) {
 }
 
 func TestInvokeSocketPasswordUpdateRejectsInvalidInput(t *testing.T) {
+	nullRef := types.ObjectNull(socketReferenceTypes)
+	validRef := socketRefValue(types.StringValue("NAME"), types.StringValue("npl2"))
 	for _, test := range []struct {
 		name    string
 		socket  any
+		ref     types.Object
 		missing string
 		want    string
 	}{
-		{name: "empty socket ID", socket: " ", want: "Socket ID is required"},
-		{name: "unknown socket ID", socket: tftypes.UnknownValue, want: "Socket ID is required"},
-		{name: "missing current password", socket: "socket-test", missing: envCurrentWebUI, want: envCurrentWebUI},
-		{name: "missing new password", socket: "socket-test", missing: envNewWebUI, want: envNewWebUI},
+		{name: "no selector", ref: nullRef, want: "Set exactly one"},
+		{name: "both selectors", socket: "socket-test", ref: validRef, want: "Set exactly one"},
+		{name: "empty socket ID", socket: " ", ref: nullRef, want: "Socket ID is required"},
+		{name: "unknown socket ID", socket: tftypes.UnknownValue, ref: nullRef, want: "Socket ID is required"},
+		{name: "unknown ref", ref: types.ObjectUnknown(socketReferenceTypes), want: "Socket Reference Is Unknown"},
+		{name: "invalid ref kind", ref: socketRefValue(types.StringValue("OTHER"), types.StringValue("npl2")), want: "Invalid Socket Reference Kind"},
+		{name: "unknown ref input", ref: socketRefValue(types.StringValue("NAME"), types.StringUnknown()), want: "Socket Reference Input Is Required"},
+		{name: "blank ref input", ref: socketRefValue(types.StringValue("NAME"), types.StringValue(" ")), want: "Socket Reference Input Is Required"},
+		{name: "missing current password", socket: "socket-test", ref: nullRef, missing: envCurrentWebUI, want: envCurrentWebUI},
+		{name: "missing new password", socket: "socket-test", ref: nullRef, missing: envNewWebUI, want: envNewWebUI},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Setenv(envCurrentWebUI, "test-current-"+t.Name())
@@ -130,7 +154,7 @@ func TestInvokeSocketPasswordUpdateRejectsInvalidInput(t *testing.T) {
 			// A nil client makes any attempted HTTP call fail the test.
 			update.httpClient = nil
 			var response action.InvokeResponse
-			update.Invoke(t.Context(), actionRequest(t, update, test.socket), &response)
+			update.Invoke(t.Context(), actionRequest(t, update, test.socket, test.ref), &response)
 			require.Len(t, response.Diagnostics, 1)
 			diagnostic := response.Diagnostics[0]
 			assert.Contains(t, diagnostic.Summary()+" "+diagnostic.Detail(), test.want)
@@ -138,12 +162,21 @@ func TestInvokeSocketPasswordUpdateRejectsInvalidInput(t *testing.T) {
 	}
 }
 
-func actionRequest(t *testing.T, update *updatePasswordAction, id any) action.InvokeRequest {
+var socketReferenceTypes = map[string]attr.Type{"by": types.StringType, "input": types.StringType}
+
+func socketRefValue(by, input types.String) types.Object {
+	return types.ObjectValueMust(socketReferenceTypes, map[string]attr.Value{"by": by, "input": input})
+}
+
+func actionRequest(t *testing.T, update *updatePasswordAction, id any, ref types.Object) action.InvokeRequest {
 	t.Helper()
 	var response action.SchemaResponse
 	update.Schema(t.Context(), action.SchemaRequest{}, &response)
+	refValue, err := ref.ToTerraformValue(t.Context())
+	require.NoError(t, err)
 	value := tftypes.NewValue(response.Schema.Type().TerraformType(t.Context()), map[string]tftypes.Value{
-		"socket_id": tftypes.NewValue(tftypes.String, id),
+		"socket_id":  tftypes.NewValue(tftypes.String, id),
+		"socket_ref": refValue,
 	})
 	return action.InvokeRequest{Config: tfsdk.Config{Schema: response.Schema, Raw: value}}
 }

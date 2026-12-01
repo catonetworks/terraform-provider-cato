@@ -13,6 +13,7 @@ import (
 	"time"
 
 	cato "github.com/catonetworks/cato-go-sdk"
+	cato_models "github.com/catonetworks/cato-go-sdk/models"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
@@ -20,26 +21,9 @@ import (
 	"github.com/catonetworks/terraform-provider-cato/internal/acctests/acc"
 )
 
-const statusQuery = `query SocketWebUiPasswordStatus($accountId: ID!, $input: NetworkConfigSocketWebUiPasswordStatusInput!) {
-  networkConfig(accountId: $accountId) {
-    socketWebUi {
-      passwordStatus(input: $input) {
-        socket { id }
-        socketConnectivityStatus
-        passwordStatus
-        lastUpdated
-      }
-    }
-  }
-}`
-
 type socketStatus struct {
-	Socket struct {
-		ID string `json:"id"`
-	} `json:"socket"`
-	SocketConnectivityStatus string
-	PasswordStatus           string
-	LastUpdated              string
+	SocketConnectivityStatus cato_models.NetworkConfigSocketWebUISocketConnectivityStatus
+	PasswordStatus           cato_models.NetworkConfigSocketWebUIPasswordState
 	UpdatedAt                time.Time
 }
 
@@ -64,7 +48,9 @@ func TestAccSocketWebUiPasswordRotation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if before.SocketConnectivityStatus != "CONNECTED" || before.PasswordStatus == "UNKNOWN" || before.PasswordStatus == "UNSUPPORTED" {
+	if before.SocketConnectivityStatus != cato_models.NetworkConfigSocketWebUISocketConnectivityStatusConnected ||
+		before.PasswordStatus == cato_models.NetworkConfigSocketWebUIPasswordStateUnknown ||
+		before.PasswordStatus == cato_models.NetworkConfigSocketWebUIPasswordStateUnsupported {
 		t.Fatal("the test requires a connected Socket with a known, supported password state")
 	}
 
@@ -81,7 +67,10 @@ provider "cato" {
 
 action "cato_socket_webui_update_password" "test" {
   config {
-    socket_id = %q
+    socket_ref = {
+      by    = "ID"
+      input = %q
+    }
   }
 }
 
@@ -99,7 +88,7 @@ resource "terraform_data" "test_rotation" {
 				if err != nil {
 					return err
 				}
-				if after.PasswordStatus != "CONFIGURED" || !after.UpdatedAt.After(before.UpdatedAt) {
+				if after.PasswordStatus != cato_models.NetworkConfigSocketWebUIPasswordStateConfigured || !after.UpdatedAt.After(before.UpdatedAt) {
 					return fmt.Errorf("the Socket status did not confirm a new password update")
 				}
 				return nil
@@ -134,31 +123,26 @@ func requireSocketFixture(t *testing.T) string {
 }
 
 func readSocketStatus(ctx context.Context, client *cato.Client, socketID string) (*socketStatus, error) {
-	var response struct {
-		NetworkConfig struct {
-			SocketWebUI struct {
-				PasswordStatus *socketStatus
-			}
-		}
-	}
-	err := client.Client.Post(ctx, "SocketWebUiPasswordStatus", statusQuery, &response, map[string]any{
-		"accountId": acc.CatoAccountID,
-		"input": map[string]any{
-			"socket": map[string]string{"by": "ID", "input": socketID},
-		},
+	response, err := client.SocketWebUIPasswordStatus(ctx, acc.CatoAccountID, cato_models.NetworkConfigSocketWebUIPasswordStatusInput{
+		Socket: &cato_models.SocketRefInput{By: cato_models.ObjectRefByID, Input: socketID},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("could not read Socket password status from the Cato API")
 	}
-	status := response.NetworkConfig.SocketWebUI.PasswordStatus
-	if status == nil || status.Socket.ID != socketID || status.PasswordStatus == "" {
+	status := response.GetNetworkConfig().GetSocketWebUI().GetPasswordStatus()
+	passwordStatus := status.GetPasswordStatus()
+	if status.GetSocket().GetID() != socketID || passwordStatus == nil || *passwordStatus == "" {
 		return nil, fmt.Errorf("the Cato API did not return password status for the selected Socket")
 	}
-	if status.LastUpdated != "" {
-		status.UpdatedAt, err = time.Parse(time.RFC3339, status.LastUpdated)
+	result := &socketStatus{PasswordStatus: *passwordStatus}
+	if connectivity := status.GetSocketConnectivityStatus(); connectivity != nil {
+		result.SocketConnectivityStatus = *connectivity
+	}
+	if lastUpdated := status.GetLastUpdated(); lastUpdated != nil && *lastUpdated != "" {
+		result.UpdatedAt, err = time.Parse(time.RFC3339, *lastUpdated)
 		if err != nil {
 			return nil, fmt.Errorf("the Cato API returned an invalid Socket password update timestamp")
 		}
 	}
-	return status, nil
+	return result, nil
 }
