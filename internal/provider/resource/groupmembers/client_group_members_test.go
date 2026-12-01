@@ -25,15 +25,18 @@ func TestGroupMembersReadRetainsOnlyConfiguredMembers(t *testing.T) {
 	var response cato.GroupsMembers
 	require.NoError(t, json.Unmarshal([]byte(`{"groups":{"group":{"members":{"items":[
  {"id":"device-1","name":"managed-device","typeGroupMemberRefTyped":"DEVICE"},
- {"id":"device-2","name":"unmanaged-device","typeGroupMemberRefTyped":"DEVICE"}
+ {"id":"device-2","name":"unmanaged-device","typeGroupMemberRefTyped":"DEVICE"},
+ {"id":"domain-id","name":"example.org","typeGroupMemberRefTyped":"DOMAIN"},
+ {"id":"other-domain-id","name":"example.net","typeGroupMemberRefTyped":"DOMAIN"}
  ]}}}}`), &response))
 	api.EXPECT().GroupsMembers(mock.Anything, cato_models.GroupRefInput{By: cato_models.ObjectRefByID, Input: "group-123"},
 		mock.MatchedBy(func(input cato_models.GroupMembersListInput) bool {
 			return input.Paging != nil && input.Paging.Limit == 1000 && input.Paging.From == 0
 		}), "account-123").Return(&response, nil).Once()
-	members, diags := types.SetValueFrom(ctx, sharedmembers.MemberObjectType, []sharedmembers.Member{{
-		ID: types.StringValue("device-1"), Name: types.StringNull(), Type: types.StringValue("DEVICE"),
-	}})
+	members, diags := types.SetValueFrom(ctx, sharedmembers.MemberObjectType, []sharedmembers.Member{
+		{ID: types.StringValue("device-1"), Type: types.StringValue("DEVICE")},
+		{Name: types.StringValue("example.org"), Type: types.StringValue("DOMAIN")},
+	})
 	require.False(t, diags.HasError(), "%v", diags)
 	r := &groupMembersResource{client: &catoclient.Service{AccountId: "account-123"}, apiClient: api}
 	schemaResp := &resource.SchemaResponse{}
@@ -47,7 +50,8 @@ func TestGroupMembersReadRetainsOnlyConfiguredMembers(t *testing.T) {
 	require.False(t, resp.State.Get(ctx, &actual).HasError())
 	var actualMembers []sharedmembers.Member
 	require.False(t, actual.Members.ElementsAs(ctx, &actualMembers, false).HasError())
-	require.Len(t, actualMembers, 1)
-	require.Equal(t, "device-1", actualMembers[0].ID.ValueString())
-	require.Equal(t, "managed-device", actualMembers[0].Name.ValueString())
+	require.ElementsMatch(t, []sharedmembers.Member{
+		{ID: types.StringValue("device-1"), Name: types.StringValue("managed-device"), Type: types.StringValue("DEVICE")},
+		{ID: types.StringValue("domain-id"), Name: types.StringValue("example.org"), Type: types.StringValue("DOMAIN")},
+	}, actualMembers)
 }

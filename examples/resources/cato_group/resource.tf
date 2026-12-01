@@ -34,6 +34,13 @@ resource "cato_group" "group_by_name" {
       name = "X1600 Site:LAN Subnet"
       type = "SITE_NETWORK_SUBNET"
     },
+    # Optional content members for accounts with Advanced Group content enabled.
+    # { type = "DOMAIN", name = "example.com" },
+    # { type = "FQDN", name = "api.example.com" },
+    # { type = "APPLICATION", id = "zoom" },
+    # { type = "APPLICATION_CATEGORY", id = "business_systems" },
+    # { type = "CUSTOM_APPLICATION", id = "custom-application-id" },
+    # { type = "SERVICE", id = "ftp" },
   ]
 }
 
