@@ -4,8 +4,11 @@ Live suites require `TF_ACC=1`, `DISABLE_POLICY_RULE_CLEANUP=true`,
 `CATO_BASEURL`, `CATO_TOKEN`, and `CATO_ACCOUNT_ID`. Run the full suite with
 `make acctest-flaky`, or select a package with `make acctest-flaky t=mailing_list`.
 
-The Socket WebUI password test requires Terraform 1.14+ and a dedicated connected
-test Socket. Set `TFACC_ENABLE_SOCKET_WEBUI_PASSWORD_ROTATION=true`,
+The Socket WebUI password test requires Terraform 1.14+, a dedicated connected
+test Socket, and the `SOCKET_WEB_UI_PWD_MGMT_PHASE_1` account tag enabled for the
+Socket WebUI password-management rollout. Confirm that the password-status API
+is available for the test account before running the test.
+Set `TFACC_ENABLE_SOCKET_WEBUI_PASSWORD_ROTATION=true`,
 `TFACC_SOCKET_WEBUI_TEST_ACCOUNT_ID` to the dedicated account, and
 `TFACC_SOCKET_WEBUI_TEST_SOCKET_ID` to the Socket ID. Supply valid, distinct
 values for `CATO_SOCKET_WEBUI_CURRENT_PASSWORD` and
