@@ -4,6 +4,15 @@ Live suites require `TF_ACC=1`, `DISABLE_POLICY_RULE_CLEANUP=true`,
 `CATO_BASEURL`, `CATO_TOKEN`, and `CATO_ACCOUNT_ID`. Run the full suite with
 `make acctest-flaky`, or select a package with `make acctest-flaky t=mailing_list`.
 
+The Socket WebUI password test requires Terraform 1.14+ and a dedicated connected
+test Socket. Set `TFACC_ENABLE_SOCKET_WEBUI_PASSWORD_ROTATION=true`,
+`TFACC_SOCKET_WEBUI_TEST_ACCOUNT_ID` to the dedicated account, and
+`TFACC_SOCKET_WEBUI_TEST_SOCKET_ID` to the Socket ID. Supply valid, distinct
+values for `CATO_SOCKET_WEBUI_CURRENT_PASSWORD` and
+`CATO_SOCKET_WEBUI_NEW_PASSWORD` through the process environment. Run the test
+once with `go test -tags=acctest -count=1 ./internal/acctests/socket_webui_password`.
+The Socket retains the replacement password after the test.
+
 Site Web Proxy, Socket Bypass, and Terminal Server suites check published-policy
 access before creating fixtures. An explicit API permission denial for the selected
 account and policy is reported as a skip. Those suites still need an authorized
