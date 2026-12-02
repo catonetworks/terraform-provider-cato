@@ -49,7 +49,10 @@ func removeSocketSiteWithRetry(ctx context.Context, clientX Client, siteID, acco
 		if err == nil {
 			return nil
 		}
-		if !strings.Contains(err.Error(), "currently in use") || attempt == maxAttempts-1 {
+		message := err.Error()
+		waitingForDisconnect := strings.Contains(message, "currently in use") ||
+			strings.Contains(message, "Disconnect the Socket")
+		if !waitingForDisconnect || attempt == maxAttempts-1 {
 			return err
 		}
 
