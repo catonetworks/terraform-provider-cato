@@ -126,27 +126,9 @@ func (r *internetFirewallPolicyResource) updatePolicy(
 	up := res.GetPolicy().GetInternetFirewall().GetUpdatePolicy()
 	if err := sharedpolicy.MutationResult(up.GetStatus(), up.GetErrors()); err != nil {
 		diags.AddError("Policy update failed", err.Error())
-		return diags
 	}
 
-	diags.Append(r.publishPolicyRevision(ctx)...)
-	return diags
-}
-
-// publishPolicyRevision publishes the Internet Firewall draft when one exists.
-// If there is no draft, the API returns FAILURE with PolicyRevisionNotFound —
-// that is treated as success by sharedpolicy.PublishResult.
-func (r *internetFirewallPolicyResource) publishPolicyRevision(ctx context.Context) diag.Diagnostics {
-	var diags diag.Diagnostics
-	res, err := r.resourceAPI().PolicyInternetFirewallPublishPolicyRevision(ctx, r.client.AccountId)
-	if err != nil {
-		diags.AddError("PolicyInternetFirewallPublishPolicyRevision", err.Error())
-		return diags
-	}
-	pub := res.GetPolicy().GetInternetFirewall().GetPublishPolicyRevision()
-	if err := sharedpolicy.PublishResult(pub.GetStatus(), pub.GetErrors()); err != nil {
-		diags.AddError("PublishInternetFirewallPolicyRevision", err.Error())
-	}
+	// updatePolicy writes the live policy. Publishing separately can commit an existing draft.
 	return diags
 }
 

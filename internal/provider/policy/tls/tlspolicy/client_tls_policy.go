@@ -21,11 +21,6 @@ type ResourceClient interface {
 		accountID string,
 		interceptors ...clientv2.RequestInterceptor,
 	) (*cato_go_sdk.PolicyTLSInspectUpdatePolicy, error)
-	PolicyTLSInspectPublishPolicyRevision(
-		ctx context.Context,
-		accountID string,
-		interceptors ...clientv2.RequestInterceptor,
-	) (*cato_go_sdk.PolicyTLSInspectPublishPolicyRevision, error)
 }
 
 func (r *tlsInspectPolicyResource) resourceAPI() ResourceClient {
@@ -35,8 +30,7 @@ func (r *tlsInspectPolicyResource) resourceAPI() ResourceClient {
 	return &sdkClient{resource: r}
 }
 
-// sdkClient forwards operations to the configured SDK client (draft-targeted:
-// nil mutation inputs).
+// sdkClient forwards operations to the configured SDK client.
 type sdkClient struct {
 	resource *tlsInspectPolicyResource
 }
@@ -58,12 +52,4 @@ func (c *sdkClient) PolicyTLSInspectUpdatePolicy(
 	interceptors ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.PolicyTLSInspectUpdatePolicy, error) {
 	return c.resource.client.Catov2.PolicyTLSInspectUpdatePolicy(ctx, input, accountID, nil, interceptors...)
-}
-
-func (c *sdkClient) PolicyTLSInspectPublishPolicyRevision(
-	ctx context.Context,
-	accountID string,
-	interceptors ...clientv2.RequestInterceptor,
-) (*cato_go_sdk.PolicyTLSInspectPublishPolicyRevision, error) {
-	return c.resource.client.Catov2.PolicyTLSInspectPublishPolicyRevision(ctx, accountID, interceptors...)
 }

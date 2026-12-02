@@ -12,6 +12,7 @@ import (
 func (r *wanFirewallPolicyResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Account-level WAN Firewall policy toggles. " +
+			"Changes to enabled take effect on the live policy without publishing drafts. " +
 			"Underlying GraphQL is marked @beta.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{

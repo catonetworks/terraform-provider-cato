@@ -21,11 +21,6 @@ type ResourceClient interface {
 		accountID string,
 		interceptors ...clientv2.RequestInterceptor,
 	) (*cato_go_sdk.PolicySocketLanUpdatePolicy, error)
-	PolicySocketLanPublishPolicyRevision(
-		ctx context.Context,
-		accountID string,
-		interceptors ...clientv2.RequestInterceptor,
-	) (*cato_go_sdk.PolicySocketLanPublishPolicyRevision, error)
 }
 
 func (r *socketLanPolicyResource) resourceAPI() ResourceClient {
@@ -35,8 +30,7 @@ func (r *socketLanPolicyResource) resourceAPI() ResourceClient {
 	return &sdkClient{resource: r}
 }
 
-// sdkClient forwards operations to the configured SDK client (draft-targeted:
-// nil mutation inputs).
+// sdkClient forwards operations to the configured SDK client.
 type sdkClient struct {
 	resource *socketLanPolicyResource
 }
@@ -58,12 +52,4 @@ func (c *sdkClient) PolicySocketLanUpdatePolicy(
 	interceptors ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.PolicySocketLanUpdatePolicy, error) {
 	return c.resource.client.Catov2.PolicySocketLanUpdatePolicy(ctx, nil, input, accountID, interceptors...)
-}
-
-func (c *sdkClient) PolicySocketLanPublishPolicyRevision(
-	ctx context.Context,
-	accountID string,
-	interceptors ...clientv2.RequestInterceptor,
-) (*cato_go_sdk.PolicySocketLanPublishPolicyRevision, error) {
-	return c.resource.client.Catov2.PolicySocketLanPublishPolicyRevision(ctx, nil, nil, accountID, interceptors...)
 }

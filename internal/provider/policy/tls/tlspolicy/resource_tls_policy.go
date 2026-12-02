@@ -126,27 +126,9 @@ func (r *tlsInspectPolicyResource) updatePolicy(
 	up := res.GetPolicy().GetTLSInspect().GetUpdatePolicy()
 	if err := sharedpolicy.MutationResult(up.GetStatus(), up.GetErrors()); err != nil {
 		diags.AddError("Policy update failed", err.Error())
-		return diags
 	}
 
-	diags.Append(r.publishPolicyRevision(ctx)...)
-	return diags
-}
-
-// publishPolicyRevision publishes the TLS Inspection draft when one exists.
-// If there is no draft, the API returns FAILURE with PolicyRevisionNotFound —
-// that is treated as success by sharedpolicy.PublishResult.
-func (r *tlsInspectPolicyResource) publishPolicyRevision(ctx context.Context) diag.Diagnostics {
-	var diags diag.Diagnostics
-	res, err := r.resourceAPI().PolicyTLSInspectPublishPolicyRevision(ctx, r.client.AccountId)
-	if err != nil {
-		diags.AddError("PolicyTLSInspectPublishPolicyRevision", err.Error())
-		return diags
-	}
-	pub := res.GetPolicy().GetTLSInspect().GetPublishPolicyRevision()
-	if err := sharedpolicy.PublishResult(pub.GetStatus(), pub.GetErrors()); err != nil {
-		diags.AddError("PublishTLSInspectPolicyRevision", err.Error())
-	}
+	// updatePolicy writes the live policy. Publishing separately can commit an existing draft.
 	return diags
 }
 

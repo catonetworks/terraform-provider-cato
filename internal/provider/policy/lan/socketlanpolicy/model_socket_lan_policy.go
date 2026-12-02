@@ -2,8 +2,8 @@ package socketlanpolicy
 
 import "github.com/hashicorp/terraform-plugin-framework/types"
 
-// SocketLanPolicyModel holds account-level Socket LAN policy toggles.
-type SocketLanPolicyModel struct {
+// PolicyModel holds account-level Socket LAN policy toggles.
+type PolicyModel struct {
 	ID            types.String `tfsdk:"id"`
 	Enabled       types.Bool   `tfsdk:"enabled"`
 	PublishedTime types.String `tfsdk:"published_time"`

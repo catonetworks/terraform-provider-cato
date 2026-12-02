@@ -12,6 +12,7 @@ import (
 func (r *socketLanPolicyResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Account-level Socket LAN policy toggles (governs both Socket LAN firewall and network rules). " +
+			"Changes to enabled take effect on the live policy without publishing drafts. " +
 			"Underlying GraphQL is marked @beta.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{

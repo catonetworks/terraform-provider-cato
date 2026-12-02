@@ -126,27 +126,9 @@ func (r *wanFirewallPolicyResource) updatePolicy(
 	up := res.GetPolicy().GetWanFirewall().GetUpdatePolicy()
 	if err := sharedpolicy.MutationResult(up.GetStatus(), up.GetErrors()); err != nil {
 		diags.AddError("Policy update failed", err.Error())
-		return diags
 	}
 
-	diags.Append(r.publishPolicyRevision(ctx)...)
-	return diags
-}
-
-// publishPolicyRevision publishes the WAN Firewall draft when one exists.
-// If there is no draft, the API returns FAILURE with PolicyRevisionNotFound —
-// that is treated as success by sharedpolicy.PublishResult.
-func (r *wanFirewallPolicyResource) publishPolicyRevision(ctx context.Context) diag.Diagnostics {
-	var diags diag.Diagnostics
-	res, err := r.resourceAPI().PolicyWanFirewallPublishPolicyRevision(ctx, r.client.AccountId)
-	if err != nil {
-		diags.AddError("PolicyWanFirewallPublishPolicyRevision", err.Error())
-		return diags
-	}
-	pub := res.GetPolicy().GetWanFirewall().GetPublishPolicyRevision()
-	if err := sharedpolicy.PublishResult(pub.GetStatus(), pub.GetErrors()); err != nil {
-		diags.AddError("PublishWanFirewallPolicyRevision", err.Error())
-	}
+	// updatePolicy writes the live policy. Publishing separately can commit an existing draft.
 	return diags
 }
 

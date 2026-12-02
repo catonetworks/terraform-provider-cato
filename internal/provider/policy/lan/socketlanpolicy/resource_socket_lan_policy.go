@@ -60,7 +60,7 @@ func (r *socketLanPolicyResource) Create(
 	req resource.CreateRequest,
 	resp *resource.CreateResponse,
 ) {
-	var plan SocketLanPolicyModel
+	var plan PolicyModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -91,7 +91,7 @@ func (r *socketLanPolicyResource) Update(
 	req resource.UpdateRequest,
 	resp *resource.UpdateResponse,
 ) {
-	var plan SocketLanPolicyModel
+	var plan PolicyModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -114,7 +114,7 @@ func (r *socketLanPolicyResource) Delete(ctx context.Context, _ resource.DeleteR
 
 func (r *socketLanPolicyResource) updatePolicy(
 	ctx context.Context,
-	plan SocketLanPolicyModel,
+	plan PolicyModel,
 ) diag.Diagnostics {
 	var diags diag.Diagnostics
 	in := convertUpdatePolicyValues(plan)
@@ -126,31 +126,13 @@ func (r *socketLanPolicyResource) updatePolicy(
 	up := res.GetPolicy().GetSocketLan().GetUpdatePolicy()
 	if err := sharedpolicy.MutationResult(up.GetStatus(), up.GetErrors()); err != nil {
 		diags.AddError("Policy update failed", err.Error())
-		return diags
 	}
 
-	diags.Append(r.publishPolicyRevision(ctx)...)
+	// updatePolicy writes the live policy. Publishing separately can commit an existing draft.
 	return diags
 }
 
-// publishPolicyRevision publishes the Socket LAN draft when one exists.
-// If there is no draft, the API returns FAILURE with PolicyRevisionNotFound —
-// that is treated as success by sharedpolicy.PublishResult.
-func (r *socketLanPolicyResource) publishPolicyRevision(ctx context.Context) diag.Diagnostics {
-	var diags diag.Diagnostics
-	res, err := r.resourceAPI().PolicySocketLanPublishPolicyRevision(ctx, r.client.AccountId)
-	if err != nil {
-		diags.AddError("PolicySocketLanPublishPolicyRevision", err.Error())
-		return diags
-	}
-	pub := res.GetPolicy().GetSocketLan().GetPublishPolicyRevision()
-	if err := sharedpolicy.PublishResult(pub.GetStatus(), pub.GetErrors()); err != nil {
-		diags.AddError("PublishSocketLanPolicyRevision", err.Error())
-	}
-	return diags
-}
-
-func (r *socketLanPolicyResource) readState(ctx context.Context) (SocketLanPolicyModel, error) {
+func (r *socketLanPolicyResource) readState(ctx context.Context) (PolicyModel, error) {
 	out := convertReadStateValues()
 	body, err := r.resourceAPI().PolicySocketLanPolicy(ctx, r.client.AccountId)
 	if err != nil {

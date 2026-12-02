@@ -28,11 +28,11 @@ func TestSocketLanPolicyMetadataAndSchema(t *testing.T) {
 
 func TestSocketLanPolicyUpdateInputMapsToggle(t *testing.T) {
 	t.Parallel()
-	in := convertUpdatePolicyValues(SocketLanPolicyModel{Enabled: types.BoolValue(true)})
+	in := convertUpdatePolicyValues(PolicyModel{Enabled: types.BoolValue(true)})
 	if in.State == nil || *in.State != cato_models.PolicyToggleStateEnabled {
 		t.Fatalf("enabled=true mapped to %+v, want ENABLED", in.State)
 	}
-	in = convertUpdatePolicyValues(SocketLanPolicyModel{Enabled: types.BoolValue(false)})
+	in = convertUpdatePolicyValues(PolicyModel{Enabled: types.BoolValue(false)})
 	if in.State == nil || *in.State != cato_models.PolicyToggleStateDisabled {
 		t.Fatalf("enabled=false mapped to %+v, want DISABLED", in.State)
 	}

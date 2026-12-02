@@ -8,7 +8,7 @@ import (
 
 // convertUpdatePolicyValues converts between the Terraform model and SDK values.
 func convertUpdatePolicyValues(
-	plan SocketLanPolicyModel,
+	plan PolicyModel,
 ) (resultIn cato_models.SocketLanPolicyUpdateInput) {
 	st := cato_models.PolicyToggleStateDisabled
 	if plan.Enabled.ValueBool() {
@@ -21,14 +21,14 @@ func convertUpdatePolicyValues(
 }
 
 // convertReadStateValues converts between the Terraform model and SDK values.
-func convertReadStateValues() (resultOut SocketLanPolicyModel) {
-	resultOut = SocketLanPolicyModel{ID: types.StringValue("socket_lan")}
+func convertReadStateValues() (resultOut PolicyModel) {
+	resultOut = PolicyModel{ID: types.StringValue("socket_lan")}
 	return resultOut
 }
 
 // convertReadStateValues2 converts between the Terraform model and SDK values.
 func convertReadStateValues2(
-	out *SocketLanPolicyModel,
+	out *PolicyModel,
 	pol *cato_go_sdk.PolicySocketLanPolicy_Policy_SocketLan_Policy,
 ) {
 	out.Enabled = types.BoolValue(pol.Enabled)
