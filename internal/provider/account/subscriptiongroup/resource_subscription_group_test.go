@@ -77,7 +77,7 @@ func setup(t *testing.T, b *backend) *subscriptionGroupResource {
 			require.Equal(t, map[string]any{"by": "ID", "input": "1001"}, body.Variables["subscriptionGroupRefInput"])
 			payload = b.object
 			if op == "deleteSubscriptionGroup" {
-				payload = map[string]any{"subscriptionGroup": b.object}
+				payload = map[string]any{"subscriptionGroup": map[string]any{"id": b.object["id"]}}
 				b.object = nil
 			}
 		default:

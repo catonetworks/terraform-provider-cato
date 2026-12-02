@@ -280,6 +280,11 @@
         "TestAccSocketSite_Location"
       ]
     },
+    "socket_webui_password": {
+      "seconds": 7.5,
+      "measurement_status": "estimated_skipped",
+      "estimate_note": "Opt-in Socket password rotation suite. Routine CI skips the live test."
+    },
     "split_tunnel_policy": {
       "seconds": 120.0,
       "measurement_status": "estimated_unmeasured",
