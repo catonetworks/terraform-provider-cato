@@ -5,7 +5,6 @@ package group_members
 import (
 	"bytes"
 	"fmt"
-	"regexp"
 	"testing"
 	"text/template"
 
@@ -52,10 +51,14 @@ func TestAccGroupMembers(t *testing.T) {
 				ResourceName: res,
 			},
 			{
-				// Update path is currently inconsistent in provider/state correlation.
-				// Keep explicit update attempt to track/fail-fast on the known issue.
-				Config:      cfg.getTfConfig(1),
-				ExpectError: regexp.MustCompile("Provider produced inconsistent result after apply"),
+				Config: cfg.getTfConfig(1),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(res, "members.#", "1"),
+					resource.TestCheckTypeSetElemNestedAttrs(res, "members.*", map[string]string{
+						"id":   cfg.hosts[2].ID,
+						"type": "HOST",
+					}),
+				),
 			},
 		},
 	})

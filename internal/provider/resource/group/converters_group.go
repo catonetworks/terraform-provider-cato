@@ -30,32 +30,11 @@ func convertCreateInput(
 		}
 
 		for _, member := range membersList {
-			// Determine whether to use ID or NAME based on which field is provided
-			var by cato_models.ObjectRefBy
-			var input string
-
-			switch {
-			case !member.ID.IsNull() && !member.ID.IsUnknown() && member.ID.ValueString() != "":
-				// Use ID if provided
-				by = cato_models.ObjectRefByID
-				input = member.ID.ValueString()
-			case !member.Name.IsNull() && !member.Name.IsUnknown() && member.Name.ValueString() != "":
-				// Fall back to NAME if ID not provided
-				by = cato_models.ObjectRefByName
-				input = member.Name.ValueString()
-			default:
-				diagnostics.AddError(
-					"Invalid member configuration",
-					"Each member must specify either 'id' or 'name'",
-				)
+			ref := groupmembers.MemberReference(member, diagnostics)
+			if diagnostics.HasError() {
 				return resultInput
 			}
-
-			members = append(members, &cato_models.GroupMemberRefTypedInput{
-				By:    by,
-				Input: input,
-				Type:  cato_models.GroupMemberRefType(member.Type.ValueString()),
-			})
+			members = append(members, ref)
 		}
 	}
 
@@ -88,32 +67,11 @@ func convertUpdateInput(
 		}
 
 		for _, member := range membersList {
-			// Determine whether to use ID or NAME based on which field is provided
-			var by cato_models.ObjectRefBy
-			var input string
-
-			switch {
-			case !member.ID.IsNull() && !member.ID.IsUnknown() && member.ID.ValueString() != "":
-				// Use ID if provided
-				by = cato_models.ObjectRefByID
-				input = member.ID.ValueString()
-			case !member.Name.IsNull() && !member.Name.IsUnknown() && member.Name.ValueString() != "":
-				// Fall back to NAME if ID not provided
-				by = cato_models.ObjectRefByName
-				input = member.Name.ValueString()
-			default:
-				diagnostics.AddError(
-					"Invalid member configuration",
-					"Each member must specify either 'id' or 'name'",
-				)
+			ref := groupmembers.MemberReference(member, diagnostics)
+			if diagnostics.HasError() {
 				return resultInput
 			}
-
-			members = append(members, &cato_models.GroupMemberRefTypedInput{
-				By:    by,
-				Input: input,
-				Type:  cato_models.GroupMemberRefType(member.Type.ValueString()),
-			})
+			members = append(members, ref)
 		}
 	} else {
 		members = []*cato_models.GroupMemberRefTypedInput{}
