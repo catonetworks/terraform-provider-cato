@@ -28,7 +28,7 @@ func (a *updatePasswordAction) updatePassword(
 		NewPassword:     newPassword,
 	})
 	if err != nil {
-		if errors.Is(err, cato.ErrSocketPasswordUpdateEndpoint) {
+		if errors.Is(err, cato.ErrSocketPasswordUpdateEndpoint) || errors.Is(err, cato.ErrSocketPasswordStatusPersistenceFailed) {
 			return err
 		}
 		var rejected *cato.SocketPasswordUpdateError

@@ -27,18 +27,20 @@ func TestInvokeSocketPasswordUpdate(t *testing.T) {
 	t.Setenv("TF_API_DUMP_DIR", dumpDir)
 
 	for _, test := range []struct {
-		name       string
-		httpStatus int
-		body       string
-		wantError  string
-		by         string
-		input      string
+		name        string
+		httpStatus  int
+		body        string
+		wantError   string
+		wantSummary string
+		by          string
+		input       string
 	}{
 		{name: "updated", httpStatus: 200, body: `{"data":{"networkConfig":{"socketWebUi":{"updatePassword":{"passwordStatus":{"passwordStatus":"CONFIGURED"}}}}}}`},
 		{name: "updated by name", by: "NAME", input: "npl2", httpStatus: 200, body: `{"data":{"networkConfig":{"socketWebUi":{"updatePassword":{"passwordStatus":{"passwordStatus":"CONFIGURED"}}}}}}`},
 		{name: "ambiguous name", by: "NAME", input: "npl2", httpStatus: 200, body: `{"errors":[{"extensions":{"code":"INVALID_SOCKET_REFERENCE"}}]}`, wantError: "unambiguous Socket ID or exact name"},
 		{name: "incorrect password", httpStatus: 200, body: `{"errors":[{"message":"` + current + `","extensions":{"code":"WRONG_CURRENT_PASSWORD"}}]}`, wantError: "the current Socket WebUI password is incorrect"},
 		{name: "policy rejected", httpStatus: 200, body: `{"errors":[{"message":"` + replacement + `","extensions":{"code":"PASSWORD_POLICY_REJECTED"}}]}`, wantError: "the new password does not meet the Socket password policy"},
+		{name: "status persistence failed after change", httpStatus: 200, body: `{"errors":[{"message":"` + replacement + `","extensions":{"code":"SOCKET_PASSWORD_STATUS_PERSISTENCE_FAILED"}}]}`, wantError: "Do not retry the password change", wantSummary: "Socket WebUI Password Changed but Status Was Not Saved"},
 		{name: "unrecognized error", httpStatus: 200, body: `{"errors":[{"message":"` + current + `","extensions":{"code":"` + replacement + `"}}]}`, wantError: uncertainOutcome},
 		{name: "access denied", httpStatus: 403, body: current + replacement, wantError: "the Cato API denied access"},
 		{name: "missing payload", httpStatus: 200, body: `{"data":{"networkConfig":{"socketWebUi":{"updatePassword":null}}}}`, wantError: uncertainOutcome},
@@ -107,6 +109,9 @@ func TestInvokeSocketPasswordUpdate(t *testing.T) {
 			diagnostic := response.Diagnostics[0]
 			assert.True(t, response.Diagnostics.HasError())
 			assert.Contains(t, diagnostic.Detail(), test.wantError)
+			if test.wantSummary != "" {
+				assert.Equal(t, test.wantSummary, diagnostic.Summary())
+			}
 			assert.NotContains(t, diagnostic.Summary()+diagnostic.Detail(), current)
 			assert.NotContains(t, diagnostic.Summary()+diagnostic.Detail(), replacement)
 		})

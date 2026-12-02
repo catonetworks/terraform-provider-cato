@@ -2,11 +2,13 @@ package socketpassword
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"strings"
 
+	cato "github.com/catonetworks/cato-go-sdk"
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/action"
@@ -136,6 +138,10 @@ func (a *updatePasswordAction) Invoke(ctx context.Context, req action.InvokeRequ
 	}
 
 	if err := a.updatePassword(ctx, &cato_models.SocketRefInput{By: by, Input: input}, currentPassword, newPassword); err != nil {
+		if errors.Is(err, cato.ErrSocketPasswordStatusPersistenceFailed) {
+			resp.Diagnostics.AddError("Socket WebUI Password Changed but Status Was Not Saved", err.Error())
+			return
+		}
 		resp.Diagnostics.AddError("Unable to Update Socket WebUI Password", err.Error())
 	}
 }
