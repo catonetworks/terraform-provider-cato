@@ -22,7 +22,7 @@ func convertUpdatePolicyValues(
 
 // convertReadStateValues converts between the Terraform model and SDK values.
 func convertReadStateValues() (resultOut TLSInspectPolicyModel) {
-	resultOut = TLSInspectPolicyModel{ID: types.StringValue("tls")}
+	resultOut = TLSInspectPolicyModel{ID: types.StringValue(policyID)}
 	return resultOut
 }
 

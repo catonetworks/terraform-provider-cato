@@ -22,7 +22,7 @@ func convertUpdatePolicyValues(
 
 // convertReadStateValues converts between the Terraform model and SDK values.
 func convertReadStateValues() (resultOut WanFirewallPolicyModel) {
-	resultOut = WanFirewallPolicyModel{ID: types.StringValue("wan_firewall")}
+	resultOut = WanFirewallPolicyModel{ID: types.StringValue(policyID)}
 	return resultOut
 }
 

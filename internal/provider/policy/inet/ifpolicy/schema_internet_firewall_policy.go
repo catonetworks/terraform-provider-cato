@@ -13,10 +13,11 @@ func (r *internetFirewallPolicyResource) Schema(_ context.Context, _ resource.Sc
 	resp.Schema = schema.Schema{
 		Description: "Account-level Internet Firewall policy toggles. " +
 			"Changes to enabled take effect on the live policy without publishing drafts. " +
+			"Destroy removes the resource from Terraform state and leaves the live enabled setting in place. " +
 			"Underlying GraphQL is marked @beta.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
-				Description: "Fixed identifier for import",
+				Description: "Fixed identifier for import. Use `" + policyID + "`.",
 				Computed:    true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),

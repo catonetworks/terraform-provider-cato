@@ -4,6 +4,7 @@
 // WAN Firewall policy. The individual WAN Firewall rules/sections only take effect while
 // this policy is enabled. There is exactly ONE of these per account.
 // Changes to enabled take effect on the live policy without publishing drafts.
+// Destroy leaves the live enabled setting in place.
 resource "cato_wan_firewall_policy" "this" {
   enabled = true // set false to disable the whole WAN Firewall policy
 }

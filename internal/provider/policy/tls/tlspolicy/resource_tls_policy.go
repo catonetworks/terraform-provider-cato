@@ -13,6 +13,8 @@ import (
 	sharedpolicy "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy"
 )
 
+const policyID = "tls"
+
 var (
 	_ resource.Resource                = &tlsInspectPolicyResource{}
 	_ resource.ResourceWithConfigure   = &tlsInspectPolicyResource{}
@@ -49,9 +51,13 @@ func (r *tlsInspectPolicyResource) Configure(
 }
 
 func (r *tlsInspectPolicyResource) ImportState(
-	ctx context.Context, _ resource.ImportStateRequest, resp *resource.ImportStateResponse,
+	ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse,
 ) {
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), "tls")...)
+	if req.ID != policyID {
+		resp.Diagnostics.AddError("Invalid import ID", fmt.Sprintf("Use the fixed import ID %q for this policy.", policyID))
+		return
+	}
+	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("enabled"), false)...)
 }
 

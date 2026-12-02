@@ -3,12 +3,12 @@
 page_title: "cato_socket_lan_policy Resource - terraform-provider-cato"
 subcategory: ""
 description: |-
-  Account-level Socket LAN policy toggles (governs both Socket LAN firewall and network rules). Changes to enabled take effect on the live policy without publishing drafts. Underlying GraphQL is marked @beta.
+  Account-level Socket LAN policy toggles (governs both Socket LAN firewall and network rules). Changes to enabled take effect on the live policy without publishing drafts. Destroy removes the resource from Terraform state and leaves the live enabled setting in place. Underlying GraphQL is marked @beta.
 ---
 
 # cato_socket_lan_policy (Resource)
 
-Account-level Socket LAN policy toggles (governs both Socket LAN firewall and network rules). Changes to enabled take effect on the live policy without publishing drafts. Underlying GraphQL is marked @beta.
+Account-level Socket LAN policy toggles (governs both Socket LAN firewall and network rules). Changes to enabled take effect on the live policy without publishing drafts. Destroy removes the resource from Terraform state and leaves the live enabled setting in place. Underlying GraphQL is marked @beta.
 
 ## Example Usage
 
@@ -20,6 +20,7 @@ Account-level Socket LAN policy toggles (governs both Socket LAN firewall and ne
 // Socket LAN rules/sections only take effect while this policy is enabled.
 // There is exactly ONE of these per account.
 // Changes to enabled take effect on the live policy without publishing drafts.
+// Destroy leaves the live enabled setting in place.
 resource "cato_socket_lan_policy" "this" {
   enabled = true // set false to disable the whole Socket LAN policy
 }
@@ -40,7 +41,7 @@ output "socket_lan_policy_id" {
 
 ### Read-Only
 
-- `id` (String) Fixed identifier for import
+- `id` (String) Fixed identifier for import. Use `socket_lan`.
 - `published_by` (String) Last published by from audit
 - `published_time` (String) Last published time from audit
 - `revision_id` (String) Active draft revision ID when present

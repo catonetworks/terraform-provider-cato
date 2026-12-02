@@ -3,12 +3,12 @@
 page_title: "cato_wan_firewall_policy Resource - terraform-provider-cato"
 subcategory: ""
 description: |-
-  Account-level WAN Firewall policy toggles. Changes to enabled take effect on the live policy without publishing drafts. Underlying GraphQL is marked @beta.
+  Account-level WAN Firewall policy toggles. Changes to enabled take effect on the live policy without publishing drafts. Destroy removes the resource from Terraform state and leaves the live enabled setting in place. Underlying GraphQL is marked @beta.
 ---
 
 # cato_wan_firewall_policy (Resource)
 
-Account-level WAN Firewall policy toggles. Changes to enabled take effect on the live policy without publishing drafts. Underlying GraphQL is marked @beta.
+Account-level WAN Firewall policy toggles. Changes to enabled take effect on the live policy without publishing drafts. Destroy removes the resource from Terraform state and leaves the live enabled setting in place. Underlying GraphQL is marked @beta.
 
 ## Example Usage
 
@@ -19,6 +19,7 @@ Account-level WAN Firewall policy toggles. Changes to enabled take effect on the
 // WAN Firewall policy. The individual WAN Firewall rules/sections only take effect while
 // this policy is enabled. There is exactly ONE of these per account.
 // Changes to enabled take effect on the live policy without publishing drafts.
+// Destroy leaves the live enabled setting in place.
 resource "cato_wan_firewall_policy" "this" {
   enabled = true // set false to disable the whole WAN Firewall policy
 }
@@ -39,7 +40,7 @@ output "wan_firewall_policy_id" {
 
 ### Read-Only
 
-- `id` (String) Fixed identifier for import
+- `id` (String) Fixed identifier for import. Use `wan_firewall`.
 - `published_by` (String) Last published by from audit
 - `published_time` (String) Last published time from audit
 - `revision_id` (String) Active draft revision ID when present

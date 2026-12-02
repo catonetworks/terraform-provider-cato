@@ -22,7 +22,7 @@ func convertUpdatePolicyValues(
 
 // convertReadStateValues converts between the Terraform model and SDK values.
 func convertReadStateValues() (resultOut PolicyModel) {
-	resultOut = PolicyModel{ID: types.StringValue("socket_lan")}
+	resultOut = PolicyModel{ID: types.StringValue(policyID)}
 	return resultOut
 }
 

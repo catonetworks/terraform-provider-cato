@@ -75,3 +75,29 @@ func TestUpdateLeavesExistingDraftUnpublished(t *testing.T) {
 	require.Equal(t, types.BoolValue(true), result.Enabled)
 	require.Equal(t, types.StringValue("existing-draft-id"), result.RevisionID)
 }
+
+func TestImportStateRequiresFixedID(t *testing.T) {
+	t.Parallel()
+	r := &tlsInspectPolicyResource{}
+	ctx := t.Context()
+	var schemaResp resource.SchemaResponse
+	r.Schema(ctx, resource.SchemaRequest{}, &schemaResp)
+	initial := tfsdk.State{Schema: schemaResp.Schema}
+	require.Empty(t, initial.Set(ctx, TLSInspectPolicyModel{}))
+
+	for _, invalidID := range []string{"", "wrong-policy"} {
+		resp := resource.ImportStateResponse{State: initial}
+		r.ImportState(ctx, resource.ImportStateRequest{ID: invalidID}, &resp)
+		require.True(t, resp.Diagnostics.HasError(), "import ID %q must be rejected", invalidID)
+		require.Equal(t, "Invalid import ID", resp.Diagnostics.Errors()[0].Summary())
+		require.Contains(t, resp.Diagnostics.Errors()[0].Detail(), "tls")
+		require.Equal(t, initial.Raw, resp.State.Raw)
+	}
+
+	resp := resource.ImportStateResponse{State: initial}
+	r.ImportState(ctx, resource.ImportStateRequest{ID: "tls"}, &resp)
+	require.Empty(t, resp.Diagnostics)
+	var imported TLSInspectPolicyModel
+	require.Empty(t, resp.State.Get(ctx, &imported))
+	require.Equal(t, types.StringValue("tls"), imported.ID)
+}
