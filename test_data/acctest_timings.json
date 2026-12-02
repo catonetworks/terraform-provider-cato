@@ -182,6 +182,11 @@
     "network_range": {
       "seconds": 30.46
     },
+    "policy_toggles": {
+      "seconds": 65.0,
+      "measurement_status": "estimated_unmeasured",
+      "estimate_note": "Four live toggle tests with draft setup and cleanup."
+    },
     "private_access_policy": {
       "seconds": 16.43
     },
