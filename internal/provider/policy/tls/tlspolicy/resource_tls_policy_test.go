@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 	"time"
 
@@ -42,7 +43,18 @@ func TestUpdateLeavesExistingDraftUnpublished(t *testing.T) {
 			_, err := io.WriteString(w, `{"data":{"policy":{"tlsInspect":{"updatePolicy":{"status":"SUCCESS"}}}}}`)
 			assert.NoError(t, err)
 		case "tlsinspectpolicy":
-			_, err := io.WriteString(w, `{"data":{"policy":{"tlsInspect":{"policy":{"enabled":true,"revision":{"id":"existing-draft-id","name":"Pending rule edits"}}}}}}`)
+			public := map[string]any{"revision": map[string]any{"type": "PUBLIC"}}
+			if reflect.DeepEqual(public, request.Variables["tlsInspectPolicyInput"]) {
+				_, err := io.WriteString(w, `{"data":{"policy":{"tlsInspect":{"policy":{
+					"enabled":true,"audit":{"publishedBy":"Publisher"},"revision":{"id":"published-id","name":"Published revision"}
+				}}}}}`)
+				assert.NoError(t, err)
+				return
+			}
+			assert.Equal(t, map[string]any{"revision": map[string]any{"type": "PRIVATE"}}, request.Variables["tlsInspectPolicyInput"])
+			_, err := io.WriteString(w, `{"data":{"policy":{"tlsInspect":{"policy":{
+				"enabled":false,"audit":{"publishedBy":"Draft editor"},"revision":{"id":"existing-draft-id","name":"Pending rule edits"}
+			}}}}}`)
 			assert.NoError(t, err)
 		default:
 			_, err := io.WriteString(w, `{"errors":[{"message":"unexpected operation"}]}`)
@@ -67,13 +79,15 @@ func TestUpdateLeavesExistingDraftUnpublished(t *testing.T) {
 	for operation := range requests {
 		operations = append(operations, operation)
 	}
-	require.Equal(t, []string{"policyTlsInspectUpdatePolicy", "tlsinspectpolicy"}, operations)
+	require.Equal(t, []string{"policyTlsInspectUpdatePolicy", "tlsinspectpolicy", "tlsinspectpolicy"}, operations)
 	require.Empty(t, resp.Diagnostics)
 
 	var result TLSInspectPolicyModel
 	require.Empty(t, resp.State.Get(ctx, &result))
 	require.Equal(t, types.BoolValue(true), result.Enabled)
 	require.Equal(t, types.StringValue("existing-draft-id"), result.RevisionID)
+	require.Equal(t, types.StringValue("Pending rule edits"), result.RevisionName)
+	require.Equal(t, types.StringValue("Publisher"), result.PublishedBy)
 }
 
 func TestImportStateRequiresFixedID(t *testing.T) {
@@ -100,4 +114,29 @@ func TestImportStateRequiresFixedID(t *testing.T) {
 	var imported TLSInspectPolicyModel
 	require.Empty(t, resp.State.Get(ctx, &imported))
 	require.Equal(t, types.StringValue("tls"), imported.ID)
+}
+
+func TestApplyRejectsUnresolvedEnabled(t *testing.T) {
+	t.Parallel()
+	r := &tlsInspectPolicyResource{}
+	ctx := t.Context()
+	var schemaResp resource.SchemaResponse
+	r.Schema(ctx, resource.SchemaRequest{}, &schemaResp)
+
+	for name, enabled := range map[string]types.Bool{"null": types.BoolNull(), "unknown": types.BoolUnknown()} {
+		t.Run(name, func(t *testing.T) {
+			plan := tfsdk.Plan{Schema: schemaResp.Schema}
+			require.Empty(t, plan.Set(ctx, TLSInspectPolicyModel{Enabled: enabled}))
+
+			create := resource.CreateResponse{State: tfsdk.State{Schema: schemaResp.Schema}}
+			r.Create(ctx, resource.CreateRequest{Plan: plan}, &create)
+			require.True(t, create.Diagnostics.HasError())
+			require.Equal(t, "Unknown policy state", create.Diagnostics.Errors()[0].Summary())
+
+			update := resource.UpdateResponse{State: tfsdk.State{Schema: schemaResp.Schema}}
+			r.Update(ctx, resource.UpdateRequest{Plan: plan}, &update)
+			require.True(t, update.Diagnostics.HasError())
+			require.Equal(t, "Unknown policy state", update.Diagnostics.Errors()[0].Summary())
+		})
+	}
 }

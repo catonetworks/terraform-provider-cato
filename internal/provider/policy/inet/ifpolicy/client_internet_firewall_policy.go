@@ -13,6 +13,7 @@ type ResourceClient interface {
 	InternetFirewallPolicy(
 		ctx context.Context,
 		accountID string,
+		revisionType cato_models.PolicyRevisionType,
 		interceptors ...clientv2.RequestInterceptor,
 	) (*cato_go_sdk.InternetFirewallPolicy, error)
 	PolicyInternetFirewallUpdatePolicy(
@@ -40,9 +41,13 @@ var _ ResourceClient = (*sdkClient)(nil)
 func (c *sdkClient) InternetFirewallPolicy(
 	ctx context.Context,
 	accountID string,
+	revisionType cato_models.PolicyRevisionType,
 	interceptors ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.InternetFirewallPolicy, error) {
-	return c.resource.client.Catov2.InternetFirewallPolicy(ctx, accountID, nil, interceptors...)
+	input := &cato_models.InternetFirewallPolicyInput{
+		Revision: &cato_models.PolicyRevisionInput{Type: &revisionType},
+	}
+	return c.resource.client.Catov2.InternetFirewallPolicy(ctx, accountID, input, interceptors...)
 }
 
 func (c *sdkClient) PolicyInternetFirewallUpdatePolicy(

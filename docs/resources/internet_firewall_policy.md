@@ -36,7 +36,7 @@ output "internet_firewall_policy_id" {
 
 ### Required
 
-- `enabled` (Boolean) Whether the Internet Firewall policy is enabled
+- `enabled` (Boolean) Whether the published Internet Firewall policy is enabled
 
 ### Read-Only
 
@@ -45,3 +45,13 @@ output "internet_firewall_policy_id" {
 - `published_time` (String) Last published time from audit
 - `revision_id` (String) Active draft revision ID when present
 - `revision_name` (String) Active draft revision name when present
+
+## Import
+
+Import is supported using the following syntax:
+
+The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/commands/import) can be used, for example:
+
+```shell
+terraform import cato_internet_firewall_policy.this internet_firewall
+```

@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	cato_go_sdk "github.com/catonetworks/cato-go-sdk"
+	cato_models "github.com/catonetworks/cato-go-sdk/models"
 	diag "github.com/hashicorp/terraform-plugin-framework/diag"
 	path "github.com/hashicorp/terraform-plugin-framework/path"
 	resource "github.com/hashicorp/terraform-plugin-framework/resource"
@@ -123,6 +125,14 @@ func (r *socketLanPolicyResource) updatePolicy(
 	plan PolicyModel,
 ) diag.Diagnostics {
 	var diags diag.Diagnostics
+	if plan.Enabled.IsNull() || plan.Enabled.IsUnknown() {
+		diags.AddAttributeError(
+			path.Root("enabled"),
+			"Unknown policy state",
+			"The enabled value must be known before applying the policy toggle.",
+		)
+		return diags
+	}
 	in := convertUpdatePolicyValues(plan)
 	res, err := r.resourceAPI().PolicySocketLanUpdatePolicy(ctx, in, r.client.AccountId)
 	if err != nil {
@@ -139,15 +149,28 @@ func (r *socketLanPolicyResource) updatePolicy(
 }
 
 func (r *socketLanPolicyResource) readState(ctx context.Context) (PolicyModel, error) {
-	out := convertReadStateValues()
-	body, err := r.resourceAPI().PolicySocketLanPolicy(ctx, r.client.AccountId)
+	published, err := r.readPolicy(ctx, cato_models.PolicyRevisionTypePublic)
 	if err != nil {
-		return out, err
+		return PolicyModel{}, err
+	}
+	draft, err := r.readPolicy(ctx, cato_models.PolicyRevisionTypePrivate)
+	if err != nil {
+		return PolicyModel{}, err
+	}
+	return convertReadState(published, draft), nil
+}
+
+func (r *socketLanPolicyResource) readPolicy(
+	ctx context.Context,
+	revisionType cato_models.PolicyRevisionType,
+) (*cato_go_sdk.PolicySocketLanPolicy_Policy_SocketLan_Policy, error) {
+	body, err := r.resourceAPI().PolicySocketLanPolicy(ctx, r.client.AccountId, revisionType)
+	if err != nil {
+		return nil, fmt.Errorf("read %s policy: %w", revisionType, err)
 	}
 	pol := body.GetPolicy().GetSocketLan().GetPolicy()
 	if pol == nil {
-		return out, fmt.Errorf("policy read did not return a policy")
+		return nil, fmt.Errorf("%s policy read did not return a policy", revisionType)
 	}
-	convertReadStateValues2(&out, pol)
-	return out, nil
+	return pol, nil
 }

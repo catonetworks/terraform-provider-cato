@@ -13,6 +13,7 @@ type ResourceClient interface {
 	Tlsinspectpolicy(
 		ctx context.Context,
 		accountID string,
+		revisionType cato_models.PolicyRevisionType,
 		interceptors ...clientv2.RequestInterceptor,
 	) (*cato_go_sdk.Tlsinspectpolicy, error)
 	PolicyTLSInspectUpdatePolicy(
@@ -40,9 +41,13 @@ var _ ResourceClient = (*sdkClient)(nil)
 func (c *sdkClient) Tlsinspectpolicy(
 	ctx context.Context,
 	accountID string,
+	revisionType cato_models.PolicyRevisionType,
 	interceptors ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.Tlsinspectpolicy, error) {
-	return c.resource.client.Catov2.Tlsinspectpolicy(ctx, accountID, interceptors...)
+	input := &cato_models.TLSInspectPolicyInput{
+		Revision: &cato_models.PolicyRevisionInput{Type: &revisionType},
+	}
+	return c.resource.client.V2().Tlsinspectpolicy(ctx, accountID, input, interceptors...)
 }
 
 func (c *sdkClient) PolicyTLSInspectUpdatePolicy(

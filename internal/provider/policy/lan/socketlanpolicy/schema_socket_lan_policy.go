@@ -24,7 +24,7 @@ func (r *socketLanPolicyResource) Schema(_ context.Context, _ resource.SchemaReq
 				},
 			},
 			"enabled": schema.BoolAttribute{
-				Description: "Whether the Socket LAN policy is enabled",
+				Description: "Whether the published Socket LAN policy is enabled",
 				Required:    true,
 			},
 			"published_time": schema.StringAttribute{

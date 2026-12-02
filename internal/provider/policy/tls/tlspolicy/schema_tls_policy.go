@@ -24,7 +24,7 @@ func (r *tlsInspectPolicyResource) Schema(_ context.Context, _ resource.SchemaRe
 				},
 			},
 			"enabled": schema.BoolAttribute{
-				Description: "Whether the TLS Inspection policy is enabled",
+				Description: "Whether the published TLS Inspection policy is enabled",
 				Required:    true,
 			},
 			"published_time": schema.StringAttribute{

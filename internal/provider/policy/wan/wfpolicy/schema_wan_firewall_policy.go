@@ -24,7 +24,7 @@ func (r *wanFirewallPolicyResource) Schema(_ context.Context, _ resource.SchemaR
 				},
 			},
 			"enabled": schema.BoolAttribute{
-				Description: "Whether the WAN Firewall policy is enabled",
+				Description: "Whether the published WAN Firewall policy is enabled",
 				Required:    true,
 			},
 			"published_time": schema.StringAttribute{

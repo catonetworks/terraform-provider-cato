@@ -1,0 +1,1 @@
+terraform import cato_socket_lan_policy.this socket_lan

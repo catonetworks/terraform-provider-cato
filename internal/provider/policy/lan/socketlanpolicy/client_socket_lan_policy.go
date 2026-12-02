@@ -13,6 +13,7 @@ type ResourceClient interface {
 	PolicySocketLanPolicy(
 		ctx context.Context,
 		accountID string,
+		revisionType cato_models.PolicyRevisionType,
 		interceptors ...clientv2.RequestInterceptor,
 	) (*cato_go_sdk.PolicySocketLanPolicy, error)
 	PolicySocketLanUpdatePolicy(
@@ -40,9 +41,13 @@ var _ ResourceClient = (*sdkClient)(nil)
 func (c *sdkClient) PolicySocketLanPolicy(
 	ctx context.Context,
 	accountID string,
+	revisionType cato_models.PolicyRevisionType,
 	interceptors ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.PolicySocketLanPolicy, error) {
-	return c.resource.client.Catov2.PolicySocketLanPolicy(ctx, accountID, nil, interceptors...)
+	input := &cato_models.SocketLanPolicyInput{
+		Revision: &cato_models.PolicyRevisionInput{Type: &revisionType},
+	}
+	return c.resource.client.Catov2.PolicySocketLanPolicy(ctx, accountID, input, interceptors...)
 }
 
 func (c *sdkClient) PolicySocketLanUpdatePolicy(

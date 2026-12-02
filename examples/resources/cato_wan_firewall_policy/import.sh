@@ -1,0 +1,1 @@
+terraform import cato_wan_firewall_policy.this wan_firewall

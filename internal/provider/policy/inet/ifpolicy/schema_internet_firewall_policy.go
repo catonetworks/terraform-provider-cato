@@ -24,7 +24,7 @@ func (r *internetFirewallPolicyResource) Schema(_ context.Context, _ resource.Sc
 				},
 			},
 			"enabled": schema.BoolAttribute{
-				Description: "Whether the Internet Firewall policy is enabled",
+				Description: "Whether the published Internet Firewall policy is enabled",
 				Required:    true,
 			},
 			"published_time": schema.StringAttribute{

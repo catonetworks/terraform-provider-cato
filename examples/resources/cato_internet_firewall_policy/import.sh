@@ -1,0 +1,1 @@
+terraform import cato_internet_firewall_policy.this internet_firewall

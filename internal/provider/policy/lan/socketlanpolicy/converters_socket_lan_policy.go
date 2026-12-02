@@ -20,27 +20,19 @@ func convertUpdatePolicyValues(
 	return resultIn
 }
 
-// convertReadStateValues converts between the Terraform model and SDK values.
-func convertReadStateValues() (resultOut PolicyModel) {
-	resultOut = PolicyModel{ID: types.StringValue(policyID)}
-	return resultOut
-}
-
-// convertReadStateValues2 converts between the Terraform model and SDK values.
-func convertReadStateValues2(
-	out *PolicyModel,
-	pol *cato_go_sdk.PolicySocketLanPolicy_Policy_SocketLan_Policy,
-) {
-	out.Enabled = types.BoolValue(pol.Enabled)
-	if pol.GetAudit() != nil {
-		out.PublishedTime = types.StringValue(pol.GetAudit().GetPublishedTime())
-		out.PublishedBy = types.StringValue(pol.GetAudit().GetPublishedBy())
+// convertReadState merges published settings with the active draft metadata.
+func convertReadState(published, draft *cato_go_sdk.PolicySocketLanPolicy_Policy_SocketLan_Policy) PolicyModel {
+	out := PolicyModel{
+		ID:      types.StringValue(policyID),
+		Enabled: types.BoolValue(published.GetEnabled()),
 	}
-	if pol.GetRevision() != nil {
-		out.RevisionID = types.StringValue(pol.GetRevision().GetID())
-		out.RevisionName = types.StringValue(pol.GetRevision().GetName())
-	} else {
-		out.RevisionID = types.StringNull()
-		out.RevisionName = types.StringNull()
+	if audit := published.GetAudit(); audit != nil {
+		out.PublishedTime = types.StringValue(audit.GetPublishedTime())
+		out.PublishedBy = types.StringValue(audit.GetPublishedBy())
 	}
+	if revision := draft.GetRevision(); revision != nil {
+		out.RevisionID = types.StringValue(revision.GetID())
+		out.RevisionName = types.StringValue(revision.GetName())
+	}
+	return out
 }
