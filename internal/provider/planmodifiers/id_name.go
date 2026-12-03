@@ -2,7 +2,6 @@ package planmodifiers
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -63,10 +62,14 @@ func (m idNamePlanModifier) PlanModifyObject(ctx context.Context, req planmodifi
 		resp.Diagnostics.AddError("idName reference error in "+req.Path.String(),
 			"'name' or 'id' must be defined in the config "+req.Path.String())
 	}
+	// When BOTH id and name are present, prefer id and treat name as derived.
+	// A fully-hydrated reference (id+name) legitimately reaches here from a
+	// state-sourced value (e.g. lifecycle ignore_changes) or a passthrough
+	// config; hard-failing broke those cases. The id is the stable key, so we
+	// drop the name and resolve as id-keyed below (name becomes authoritative
+	// from the API on apply).
 	if !cfg.Name.IsNull() && !cfg.ID.IsNull() {
-		resp.Diagnostics.AddError("idName reference error in "+req.Path.String(),
-			fmt.Sprintf("only one of 'name' or 'id' can be specified in the config, [id:%q, name:%q]", cfg.ID.ValueString(),
-				cfg.Name.ValueString()))
+		cfg.Name = types.StringNull()
 	}
 
 	// Do nothing if there is no state value.
