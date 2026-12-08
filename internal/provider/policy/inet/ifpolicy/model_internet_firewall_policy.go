@@ -1,8 +1,9 @@
 package ifpolicy
 
 import (
-	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 )
 
 // InternetFirewallPolicyModel holds account-level Internet Firewall policy toggles.

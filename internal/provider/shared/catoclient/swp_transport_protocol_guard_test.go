@@ -1,6 +1,7 @@
 package catoclient
 
 import (
+	"bytes"
 	"encoding/json"
 	"testing"
 )
@@ -59,7 +60,7 @@ func TestStripTransportProtocolFromBody_NoopWhenFieldAbsent(t *testing.T) {
 	if changed {
 		t.Fatalf("expected no rewrite")
 	}
-	if string(cleaned) != string(body) {
+	if !bytes.Equal(cleaned, body) {
 		t.Fatalf("body bytes must be untouched when field absent")
 	}
 }

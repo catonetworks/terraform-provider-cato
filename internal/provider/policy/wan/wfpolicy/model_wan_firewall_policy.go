@@ -1,8 +1,9 @@
 package wfpolicy
 
 import (
-	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 )
 
 // WanFirewallPolicyModel holds account-level WAN Firewall policy toggles.

@@ -1,8 +1,9 @@
 package stpolicy
 
 import (
-	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 )
 
 // SplitTunnelPolicyModel holds account-level Split Tunnel policy toggles.

@@ -12,11 +12,12 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/utils"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
+
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/utils"
 )
 
 // FlexibleTimestampType is a string type whose semantic equality compares the

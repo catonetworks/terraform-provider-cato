@@ -28,8 +28,8 @@ var (
 
 	// ErrPolicyDrift signals that the live private-access policy no longer matches
 	// the rule set recorded in this bulk resource's state (rules added or removed
-	// out-of-band, e.g. the policy was purged). It is recoverable on Read - the
-	// resource is removed from state so Terraform recreates it - but remains a
+	// out-of-band, e.g. the policy was purged). Read retains state and reports
+	// the mismatch because Create cannot repair missing rules. It remains a
 	// genuine error mid-Create/Update, where it indicates the publish did not take.
 	ErrPolicyDrift = errors.New("private-access policy drifted from bulk state")
 )
@@ -117,18 +117,6 @@ func (r *privAccessRuleBulkResource) Read(ctx context.Context, req resource.Read
 	// Hydrate state from API
 	hydratedState, _, diags, hydrateErr := r.hydratePrivAccessRuleBulkState(ctx, &state)
 	if hydrateErr != nil {
-		// The live policy no longer matches the recorded rule set (rules added or
-		// removed out-of-band, e.g. the policy was purged). This is drift, not a
-		// fatal error on refresh: remove the resource from state so Terraform plans
-		// to recreate it - the same reconciliation the per-rule resource performs
-		// when a rule is not found. Only genuine API/parse failures abort the read.
-		if errors.Is(hydrateErr, ErrPolicyDrift) {
-			tflog.Warn(ctx, "privateAccessRuleBulk policy drifted from state; removing resource so it is recreated", map[string]interface{}{
-				"detail": hydrateErr.Error(),
-			})
-			resp.State.RemoveResource(ctx)
-			return
-		}
 		resp.Diagnostics.AddError("Error hydrating privateAccessRuleBulk state", hydrateErr.Error())
 		resp.Diagnostics.Append(diags...)
 		return
@@ -328,7 +316,9 @@ func (r *privAccessRuleBulkResource) hydratePrivAccessRuleBulkState(
 	for _, polRule := range policy.Rules {
 		apiRule, tfRule, stateRule, ok := privateAccessRuleFromResponse(stateRules, polRule)
 		if !ok {
-			return nil, nil, nil, fmt.Errorf("%w: rule '%s' from API is not found in the PrivateAccessRuleBulkModel state", ErrPolicyDrift, apiRule.Name)
+			return nil, nil, nil, fmt.Errorf(
+				"%w: rule '%s' from API is not found in the PrivateAccessRuleBulkModel state", ErrPolicyDrift, apiRule.Name,
+			)
 		}
 		ruleObj := privateAccessRuleObjectFromModel(ctx, &diags, tfRule, stateRule)
 		if diags.HasError() {

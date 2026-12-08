@@ -165,26 +165,9 @@ func (r *socketSiteResource) Create(ctx context.Context, req resource.CreateRequ
 		return
 	}
 
-	// hydrate the state with API data, retrying briefly for eventual consistency
-	var (
-		hydratedState SocketSite
-		siteExists    bool
-	)
-	for attempt := 0; attempt < socketCreateHydrationRetries; attempt++ {
-		attemptDiags := diag.Diagnostics{}
-		hydratedState, siteExists = r.hydrateSocketSiteState(ctx, &cfg, plan, siteID, &attemptDiags)
-		if attemptDiags.HasError() {
-			if attempt == socketCreateHydrationRetries-1 {
-				resp.Diagnostics.Append(attemptDiags...)
-				return
-			}
-			time.Sleep(2 * time.Second)
-			continue
-		}
-		if siteExists {
-			break
-		}
-		time.Sleep(2 * time.Second)
+	hydratedState, siteExists := r.hydrateCreatedSocketSite(ctx, &cfg, plan, siteID, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
 	}
 
 	// if the site is still not visible, keep minimal state to avoid losing created resource
@@ -749,4 +732,26 @@ func (r *socketSiteResource) hydrateSocketSiteState(ctx context.Context, cfg *So
 	}
 
 	return newState, true
+}
+
+// hydrateCreatedSocketSite retries reads while the created site becomes visible.
+func (r *socketSiteResource) hydrateCreatedSocketSite(
+	ctx context.Context, cfg *SocketSite, plan SocketSite, siteID string, diags *diag.Diagnostics,
+) (SocketSite, bool) {
+	var state SocketSite
+	var exists bool
+	for attempt := 0; attempt < socketCreateHydrationRetries; attempt++ {
+		attemptDiags := diag.Diagnostics{}
+		state, exists = r.hydrateSocketSiteState(ctx, cfg, plan, siteID, &attemptDiags)
+		if attemptDiags.HasError() {
+			if attempt == socketCreateHydrationRetries-1 {
+				diags.Append(attemptDiags...)
+				return state, false
+			}
+		} else if exists {
+			return state, true
+		}
+		time.Sleep(2 * time.Second)
+	}
+	return state, exists
 }
