@@ -72,6 +72,7 @@
     "TestAccSocketSite_DHCP",
     "TestAccSocketSite_DhcpSettingsNull",
     "TestAccSocketSite_Interface",
+    "TestAccSocketSite_InvalidNativeInterface",
     "TestAccSocketSite_Location",
     "TestAccSocketSite_LocationEmptyCity"
   ],

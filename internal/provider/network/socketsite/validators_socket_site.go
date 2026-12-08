@@ -8,6 +8,7 @@ import (
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
@@ -333,4 +334,29 @@ func (v SocketInterfaceDestTypeValidator) Description(_ context.Context) string 
 }
 func (v SocketInterfaceDestTypeValidator) MarkdownDescription(ctx context.Context) string {
 	return v.Description(ctx)
+}
+
+// State codes are country-specific. Do not retain a previous country's computed
+// state code when the new country is configured without one.
+type countryStateModifier struct{}
+
+func (countryStateModifier) Description(context.Context) string {
+	return "Clear an omitted state code when the country changes."
+}
+func (m countryStateModifier) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+func (countryStateModifier) PlanModifyObject(ctx context.Context, req planmodifier.ObjectRequest, resp *planmodifier.ObjectResponse) {
+	if !utils.HasValue(req.ConfigValue) || !utils.HasValue(req.StateValue) || !utils.HasValue(req.PlanValue) {
+		return
+	}
+	configured := req.ConfigValue.Attributes()
+	prior := req.StateValue.Attributes()
+	country, ok := configured["country_code"].(types.String)
+	if !ok || !utils.HasValue(country) || country.Equal(prior["country_code"]) || !configured["state_code"].IsNull() {
+		return
+	}
+	attrs := req.PlanValue.Attributes()
+	attrs["state_code"] = types.StringNull()
+	resp.PlanValue = types.ObjectValueMust(req.PlanValue.AttributeTypes(ctx), attrs)
 }

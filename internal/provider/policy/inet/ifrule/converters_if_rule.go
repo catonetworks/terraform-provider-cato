@@ -3,6 +3,7 @@ package ifrule
 import (
 	"context"
 	"fmt"
+	"time"
 
 	cato_go_sdk "github.com/catonetworks/cato-go-sdk"
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
@@ -2261,8 +2262,9 @@ func HydrateIfwRuleState(
 		policyschedule.ScheduleAttrTypes,
 		map[string]attr.Value{
 			"active_on": types.StringValue(currentRule.Schedule.ActiveOn.String()),
-			"custom_timeframe": convert.ParseFromTo(ctx, currentRule.Schedule.CustomTimeframePolicySchedule,
-				"rule.schedule.custom_timeframe"),
+			"custom_timeframe": reconcileIfwTimeframe(ctx,
+				convert.ParseFromTo(ctx, currentRule.Schedule.CustomTimeframePolicySchedule,
+					"rule.schedule.custom_timeframe"), stateRuleInput.Schedule),
 			"custom_recurring": policyschedule.ParseFromToDays(ctx, currentRule.Schedule.CustomRecurringPolicySchedule,
 				"rule.schedule.custom_recurring"),
 		},
@@ -2761,4 +2763,44 @@ func convertReadValues(
 	if sp := ruleListItem.GetSubPolicy(); sp != nil && sp.GetID() != "" {
 		currentSubPolicyID = types.StringValue(sp.GetID())
 	}
+}
+
+// Preserve equivalent configured timestamps when the API omits their timezone.
+// A different remote instant is still returned so genuine drift remains visible.
+func reconcileIfwTimeframe(ctx context.Context, actual, priorSchedule types.Object) types.Object {
+	if actual.IsNull() || actual.IsUnknown() {
+		return actual
+	}
+	prior := types.ObjectNull(policyschedule.CustomTimeframeAttrTypes)
+	if !priorSchedule.IsNull() && !priorSchedule.IsUnknown() {
+		if frame, ok := priorSchedule.Attributes()["custom_timeframe"].(types.Object); ok {
+			prior = frame
+		}
+	}
+	attributes := actual.Attributes()
+	for _, bound := range []string{"from", "to"} {
+		value, ok := attributes[bound].(types.String)
+		if !ok || value.IsNull() || value.IsUnknown() {
+			continue
+		}
+		configured := ""
+		if !prior.IsNull() && !prior.IsUnknown() {
+			if ref, ok := prior.Attributes()[bound].(types.String); ok && !ref.IsNull() && !ref.IsUnknown() {
+				configured = ref.ValueString()
+			}
+		}
+		attributes[bound] = reconcileIfwTimestamp(value, configured)
+	}
+	return types.ObjectValueMust(actual.AttributeTypes(ctx), attributes)
+}
+
+func reconcileIfwTimestamp(value types.String, configured string) types.String {
+	parsed, err := utils.ParseFlexibleTimeString(value.ValueString())
+	if err != nil {
+		return value
+	}
+	if reference, err := utils.ParseFlexibleTimeString(configured); err == nil && reference.Equal(parsed) {
+		return types.StringValue(configured)
+	}
+	return types.StringValue(parsed.UTC().Format(time.RFC3339Nano))
 }

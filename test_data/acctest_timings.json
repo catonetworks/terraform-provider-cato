@@ -272,7 +272,8 @@
         "TestAccSocketSite_Basic": 16.98,
         "TestAccSocketSite_LocationEmptyCity": 13.93,
         "TestAccSocketSite_Interface": 10.62,
-        "TestAccSocketSite_Location": 19.98
+        "TestAccSocketSite_Location": 19.98,
+        "TestAccSocketSite_InvalidNativeInterface": 18.0
       },
       "measurement_status": "partial_failed",
       "observed_seconds": 170.62,

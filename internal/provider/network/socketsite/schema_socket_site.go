@@ -184,8 +184,9 @@ func (r *socketSiteResource) schemaNativeRange() schema.SingleNestedAttribute { 
 
 func (r *socketSiteResource) schemaSiteLocation() schema.SingleNestedAttribute {
 	return schema.SingleNestedAttribute{
-		Description: "Site location",
-		Required:    true,
+		Description:   "Site location",
+		Required:      true,
+		PlanModifiers: []planmodifier.Object{countryStateModifier{}},
 		Attributes: map[string]schema.Attribute{
 			"country_code": schema.StringAttribute{
 				Description: "Site country code (can be retrieve from entityLookup)",

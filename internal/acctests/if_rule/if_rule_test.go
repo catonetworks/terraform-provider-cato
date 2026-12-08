@@ -708,17 +708,17 @@ func TestAccInternetFw_Full(t *testing.T) {
 					),
 					resource.TestCheckResourceAttr(res, "rule.tracking.event.enabled", "true"),
 				),
-				ExpectNonEmptyPlan: true, // TODO: investigate & fix
 			},
-			/* TODO: fix the provider, enable update test
 			{
 				// Update the resource
 				Config: cfg.getTfConfigFull(1),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					acc.PrintAttributes(res),
+					resource.TestCheckResourceAttr(res, "rule.name", cfg.resName+" 2"),
+					resource.TestCheckResourceAttr(res, "rule.description", cfg.resName+" description 2"),
+					resource.TestCheckResourceAttr(res, "rule.enabled", "false"),
 				),
 			},
-			*/
 		},
 	})
 }

@@ -4,11 +4,15 @@ package socket_site
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"testing"
 	"text/template"
+	"time"
 
+	cato_models "github.com/catonetworks/cato-go-sdk/models"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
 	"github.com/catonetworks/terraform-provider-cato/internal/accmock"
 	"github.com/catonetworks/terraform-provider-cato/internal/acctests/acc"
@@ -219,7 +223,24 @@ func TestAccSocketSite_Location(t *testing.T) {
 					resource.TestCheckResourceAttr(res, "name", cfg.resName),
 
 					resource.TestCheckResourceAttr(res, "site_location.country_code", "FR"),
-					resource.TestCheckResourceAttr(res, "site_location.state_code", ""),
+					resource.TestCheckNoResourceAttr(res, "site_location.state_code"),
+					func(state *terraform.State) error {
+						if accmock.ACCMockActive {
+							return nil
+						}
+						ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+						defer cancel()
+						id := state.RootModule().Resources[res].Primary.ID
+						details, err := acc.GetClient(t).SiteGeneralDetails(ctx, cato_models.SiteRefInput{By: cato_models.ObjectRefByID, Input: id}, acc.CatoAccountID)
+						if err != nil {
+							return err
+						}
+						location := details.Site.SiteGeneralDetails.SiteLocation
+						if location.StateCode != nil && *location.StateCode != "" {
+							return fmt.Errorf("API retained state code after country change: %q", *location.StateCode)
+						}
+						return nil
+					},
 					resource.TestCheckResourceAttr(res, "site_location.timezone", "Europe/Paris"),
 				),
 			},

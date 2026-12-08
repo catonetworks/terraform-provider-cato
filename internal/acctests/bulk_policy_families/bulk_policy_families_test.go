@@ -82,8 +82,8 @@ func runBulkPolicyFamily(t *testing.T, prefix string) {
 		{"terminal_server", func(t *testing.T) string {
 			return fmt.Sprintf(`allowed_host_ip={id=%q}`, globalIPRangeID(t))
 		}},
-		{"site_web_proxy", func(_ *testing.T) string {
-			return `fqdn="validation.invalid", port="8443", allowed_destination_protocol="HTTPS", should_associate_with_all_sites=false, authentication_config={method="NONE"}`
+		{"site_web_proxy", func(t *testing.T) string {
+			return fmt.Sprintf(`fqdn="validation.invalid", port="8443", allowed_destination_protocol="HTTPS", should_associate_with_all_sites=false, associated_site=[{id=%q}], authentication_config={method="NONE"}`, acc.GetSites(t)[0].ID)
 		}},
 		{"socket_bypass", func(_ *testing.T) string {
 			// Omit unused site/service blocks: imports cannot distinguish an empty block from omission.
