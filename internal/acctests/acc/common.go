@@ -400,6 +400,11 @@ func GetAdvancedGroups(t *testing.T) []Ref {
 }
 
 func GetGlobalIPRanges(t *testing.T) []Ref {
+	// CI supplies account-specific fixtures. Reuse those identities instead of
+	// creating fixed ranges that may already exist under different names.
+	if refs := cmaVars[resGlobalIPRanges]; len(refs) > 0 {
+		return refs
+	}
 	var rangesFound []string
 	accTestRanges := []*cato_models.CreateGlobalIPRangeInput{
 		{Name: "acctest_global_ip_range_000", Description: ptr("acctest_global_ip_range_000 description"), IPRange: "255.255.0.0/24"},

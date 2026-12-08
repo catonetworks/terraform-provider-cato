@@ -2,6 +2,7 @@ package ifindex
 
 import (
 	"context"
+	"slices"
 
 	clientv2 "github.com/Yamashou/gqlgenc/clientv2"
 	cato_go_sdk "github.com/catonetworks/cato-go-sdk"
@@ -179,7 +180,16 @@ func (c *sdkClient) PolicyInternetFirewallRulesIndex(
 	accountID string,
 	interceptors ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.IfwRulesIndexPolicy, error) {
-	return c.resource.ifwBulkPolicy().PolicyInternetFirewallRulesIndex(ctx, accountID, interceptors...)
+	result, err := c.resource.ifwBulkPolicy().PolicyInternetFirewallRulesIndex(ctx, accountID, interceptors...)
+	if err == nil && result != nil && result.Policy != nil && result.Policy.InternetFirewall != nil {
+		// The index flattens child policies; the main-policy reorder API rejects
+		// their elements. Keep main-policy rows, including section-less rules.
+		index := &result.Policy.InternetFirewall.Policy
+		index.Rules = slices.DeleteFunc(index.Rules, func(row *cato_go_sdk.Policy_PIfwRulesIndexPolicy_Policy_Policy_Rules) bool {
+			return row != nil && row.Rule.Section.SubPolicyID != nil && *row.Rule.Section.SubPolicyID != ""
+		})
+	}
+	return result, err
 }
 
 func (c *sdkClient) PolicyInternetFirewallSectionsIndex(
@@ -187,7 +197,14 @@ func (c *sdkClient) PolicyInternetFirewallSectionsIndex(
 	accountID string,
 	interceptors ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.IfwSectionsIndexPolicy, error) {
-	return c.resource.ifwBulkPolicy().PolicyInternetFirewallSectionsIndex(ctx, accountID, interceptors...)
+	result, err := c.resource.ifwBulkPolicy().PolicyInternetFirewallSectionsIndex(ctx, accountID, interceptors...)
+	if err == nil && result != nil && result.Policy != nil && result.Policy.InternetFirewall != nil {
+		index := &result.Policy.InternetFirewall.Policy
+		index.Sections = slices.DeleteFunc(index.Sections, func(row *cato_go_sdk.Policy_Policy_InternetFirewall_Policy_Sections) bool {
+			return row != nil && row.Section.SubPolicyID != nil && *row.Section.SubPolicyID != ""
+		})
+	}
+	return result, err
 }
 
 // sdkClient forwards operations to the configured SDK client.
