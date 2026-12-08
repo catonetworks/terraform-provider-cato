@@ -139,5 +139,8 @@ done
 
 compute_coverage
 cat "$OUT/"* | go tool tparse -trimpath github.com/catonetworks/terraform-provider-cato/ --all $nocolor
+if [ "${TFACC_REQUIRE_ACCEPTANCE:-}" = true ]; then
+	python3 "$(dirname "$0")/acctest_required.py" check --group "$test_group" --directory "$OUT" || result=error
+fi
 if [ "$result" = ok ]; then exit 0; fi
 exit 1

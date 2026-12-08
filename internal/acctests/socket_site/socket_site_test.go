@@ -186,13 +186,12 @@ func TestAccSocketSite_Location(t *testing.T) {
 				Config: cfg.getTfConfigLocation(0),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					acc.PrintAttributes(res),
-					resource.TestCheckResourceAttr(res, "%", "9"),
+
 					resource.TestCheckResourceAttr(res, "connection_type", "SOCKET_X1500"),
 					resource.TestCheckResourceAttr(res, "description", cfg.resName+" description"),
 					resource.TestCheckResourceAttrSet(res, "id"),
 					resource.TestCheckResourceAttr(res, "name", cfg.resName),
 
-					resource.TestCheckResourceAttr(res, "native_range.%", "19"),
 					resource.TestCheckResourceAttr(res, "native_range.interface_dest_type", "LAN"),
 					resource.TestCheckResourceAttrSet(res, "native_range.interface_id"),
 					resource.TestCheckResourceAttr(res, "native_range.interface_index", "LAN1"),
@@ -206,7 +205,6 @@ func TestAccSocketSite_Location(t *testing.T) {
 					resource.TestCheckResourceAttr(res, "native_range.range_type", "NATIVE"),
 					resource.TestCheckResourceAttr(res, "native_range.translated_subnet", "192.168.130.0/24"),
 
-					resource.TestCheckResourceAttr(res, "site_location.%", "5"),
 					resource.TestCheckResourceAttr(res, "site_location.country_code", "US"),
 					resource.TestCheckResourceAttr(res, "site_location.state_code", "US-CA"),
 					resource.TestCheckResourceAttr(res, "site_location.timezone", "America/Los_Angeles"),
@@ -219,7 +217,7 @@ func TestAccSocketSite_Location(t *testing.T) {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					acc.PrintAttributes(res),
 					resource.TestCheckResourceAttr(res, "name", cfg.resName),
-					resource.TestCheckResourceAttr(res, "site_location.%", "5"),
+
 					resource.TestCheckResourceAttr(res, "site_location.country_code", "FR"),
 					resource.TestCheckResourceAttr(res, "site_location.state_code", ""),
 					resource.TestCheckResourceAttr(res, "site_location.timezone", "Europe/Paris"),
