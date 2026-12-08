@@ -7,12 +7,13 @@ import (
 
 	clientv2 "github.com/Yamashou/gqlgenc/clientv2"
 	sdk "github.com/catonetworks/cato-go-sdk"
-	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/catoclient"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/stretchr/testify/require"
+
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/catoclient"
 )
 
 type driftReadClient struct {
