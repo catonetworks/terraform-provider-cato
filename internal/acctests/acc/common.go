@@ -400,62 +400,44 @@ func GetAdvancedGroups(t *testing.T) []Ref {
 }
 
 func GetGlobalIPRanges(t *testing.T) []Ref {
-	// CI supplies account-specific fixtures. Reuse those identities instead of
-	// creating fixed ranges that may already exist under different names.
-	if refs := cmaVars[resGlobalIPRanges]; len(refs) > 0 {
-		return refs
-	}
-	var rangesFound []string
-	accTestRanges := []*cato_models.CreateGlobalIPRangeInput{
-		{Name: "acctest_global_ip_range_000", Description: ptr("acctest_global_ip_range_000 description"), IPRange: "255.255.0.0/24"},
-		{Name: "acctest_global_ip_range_001", Description: ptr("acctest_global_ip_range_001 description"), IPRange: "255.255.1.0/24"},
-		{Name: "acctest_global_ip_range_002", Description: ptr("acctest_global_ip_range_002 description"), IPRange: "255.255.2.0/24"},
-	}
-
 	client := GetClient(t)
 	mu.Lock()
 	defer mu.Unlock()
-
-	testIPRanges := resourceRefs[resGlobalIPRanges]
-	if testIPRanges != nil {
-		return testIPRanges
+	if refs := resourceRefs[resGlobalIPRanges]; len(refs) > 0 {
+		return refs
 	}
 
-	// try to fetch IP ranges
+	// Discover current identities: other acceptance suites can replace these
+	// shared fixtures, so configured IDs and fixed names may be stale.
 	result, err := client.ObjectGlobalIPRangeList(ctx, CatoAccountID, nil)
 	if err != nil {
 		t.Fatalf("failed to load global IP ranges: %v", err)
-		return nil
 	}
-
-	items := result.GetObject().GetGlobalIPRangeList().GetItems()
-	for _, item := range items {
-		testIPRanges = append(testIPRanges, Ref{ID: item.GetID(), Name: item.GetName()})
-		rangesFound = append(rangesFound, item.GetName())
+	var refs []Ref
+	for _, item := range result.GetObject().GetGlobalIPRangeList().GetItems() {
+		refs = append(refs, Ref{ID: item.GetID(), Name: item.GetName()})
 	}
-
-	// check if all ranges were found, if not create the missing ones
-	var rangesToCreate []*cato_models.CreateGlobalIPRangeInput
-	for _, ipRange := range accTestRanges {
-		if !slices.Contains(rangesFound, ipRange.Name) {
-			rangesToCreate = append(rangesToCreate, ipRange)
+	var missing []*cato_models.CreateGlobalIPRangeInput
+	for i := len(refs); i < 3; i++ {
+		name := fmt.Sprintf("acctest_global_ip_range_%03d", i)
+		ipRange := fmt.Sprintf("255.255.%d.0/24", i)
+		if !accmock.ACCMockActive {
+			name = GetRandName("global_ip_range")
+			ipRange = GetRandNetworkPrefix() + ".0/24"
+		}
+		missing = append(missing, &cato_models.CreateGlobalIPRangeInput{Name: name, Description: ptr(name + " description"), IPRange: ipRange})
+	}
+	if len(missing) > 0 {
+		created, createErr := client.ObjectCreateGlobalIPRangeBulk(ctx, CatoAccountID, missing)
+		if createErr != nil {
+			t.Fatalf("create missing global IP range fixtures: %v", createErr)
+		}
+		for _, item := range created.GetObject().GetCreateGlobalIPRangeBulk().GetGlobalIPRange() {
+			refs = append(refs, Ref{ID: item.GetID(), Name: item.GetName()})
 		}
 	}
-	if len(rangesToCreate) > 0 {
-		// create the IP ranges
-		result, err := client.ObjectCreateGlobalIPRangeBulk(ctx, CatoAccountID, rangesToCreate)
-		if err != nil {
-			t.Fatalf("ERROR creating global IP ranges: %v", err)
-		}
-
-		items := result.GetObject().GetCreateGlobalIPRangeBulk().GetGlobalIPRange()
-		for _, item := range items {
-			testIPRanges = append(testIPRanges, Ref{ID: item.GetID(), Name: item.GetName()})
-		}
-	}
-
-	resourceRefs[resGlobalIPRanges] = testIPRanges
-	return testIPRanges
+	resourceRefs[resGlobalIPRanges] = refs
+	return refs
 }
 
 func DeleteGlobalIPRanges(t *testing.T) {
