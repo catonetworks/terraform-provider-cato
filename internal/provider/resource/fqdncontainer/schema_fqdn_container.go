@@ -6,6 +6,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -68,10 +69,12 @@ func (r *containerResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 							"DAY")}},
 
 					"url": schema.StringAttribute{Description: "HTTPS source URL without user credentials or fragments.", Required: true},
-					"notifications": schema.SingleNestedAttribute{Description: "Exactly one destination type must contain references. " +
-						"Use [] for the " +
-						"other types.",
-						Required: true,
+					"notifications": schema.SingleNestedAttribute{Description: "Sync-status notification destinations. " +
+						"The Cato API requires at least one destination for a URL-synced container; set any combination of " +
+						"mailing_list/subscription_group/webhook (at least one must be non-empty).",
+						Optional:      true,
+						Computed:      true,
+						PlanModifiers: []planmodifier.Object{objectplanmodifier.UseStateForUnknown()},
 						Attributes: map[string]schema.Attribute{"mailing_list": refs("Mailing lists"),
 							"subscription_group": refs("Subscription groups"),
 							"webhook":            refs("Webhooks")}},

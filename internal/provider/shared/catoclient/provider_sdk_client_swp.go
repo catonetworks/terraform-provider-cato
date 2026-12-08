@@ -24,6 +24,9 @@ func (c *ProviderSDKClient) PolicySiteWebProxyAddRule(
 	accountID string,
 	interceptors ...clientv2.RequestInterceptor,
 ) (*cato.PolicySiteWebProxyAddRule, error) {
+	// Guard against the fe-api "Unsupported field ... transportProtocol"
+	// rejection — see stripSWPTransportProtocol.
+	interceptors = append(interceptors, stripSWPTransportProtocol)
 	return c.Client.PolicySiteWebProxyAddRule(ctx, accountID, nil, input, interceptors...)
 }
 
@@ -33,6 +36,9 @@ func (c *ProviderSDKClient) PolicySiteWebProxyUpdateRule(
 	accountID string,
 	interceptors ...clientv2.RequestInterceptor,
 ) (*cato.PolicySiteWebProxyUpdateRule, error) {
+	// Guard against the fe-api "Unsupported field ... transportProtocol"
+	// rejection — see stripSWPTransportProtocol.
+	interceptors = append(interceptors, stripSWPTransportProtocol)
 	return c.Client.PolicySiteWebProxyUpdateRule(ctx, accountID, nil, input, interceptors...)
 }
 

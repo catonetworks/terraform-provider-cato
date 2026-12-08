@@ -1,6 +1,7 @@
 package papolicy
 
 import (
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -12,11 +13,11 @@ type PolicyModel struct {
 }
 
 type PolicyAudit struct {
-	PublishedBy   types.String `tfsdk:"published_by"`
-	PublishedTime types.String `tfsdk:"published_time"`
+	PublishedBy   types.String                `tfsdk:"published_by"`
+	PublishedTime timetypes.FlexibleTimestamp `tfsdk:"published_time"`
 }
 
 var PolicyAuditTypes = map[string]attr.Type{
 	"published_by":   types.StringType,
-	"published_time": types.StringType,
+	"published_time": timetypes.FlexibleTimestampType{},
 }

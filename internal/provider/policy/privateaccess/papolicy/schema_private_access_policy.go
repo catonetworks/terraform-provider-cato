@@ -3,6 +3,7 @@ package papolicy
 import (
 	"context"
 
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
@@ -29,6 +30,7 @@ func (r *privAccessPolicyResource) Schema(_ context.Context, _ resource.SchemaRe
 				PlanModifiers: []planmodifier.Object{objectplanmodifier.UseStateForUnknown()},
 				Attributes: map[string]schema.Attribute{
 					"published_time": schema.StringAttribute{
+						CustomType:  timetypes.FlexibleTimestampType{},
 						Description: "Audit log published time",
 						Computed:    true,
 					},

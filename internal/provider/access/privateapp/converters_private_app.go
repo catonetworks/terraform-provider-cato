@@ -2,6 +2,9 @@ package privateapp
 
 import (
 	"context"
+	"fmt"
+	"sort"
+	"strings"
 
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
 	scalars "github.com/catonetworks/cato-go-sdk/scalars"
@@ -82,6 +85,96 @@ func (r *privateAppResource) parseProtocolPorts(
 	}
 
 	return tfProtoPortSet
+}
+
+// reconcileProtocolPorts returns the reference representation (the plan on
+// create/update, prior state on read) when it is semantically equivalent to
+// the API-returned set, otherwise the API set.
+//
+// The Cato API flattens a grouped multi-port protocol_ports entry (e.g. one TCP
+// entry with ports [443, 8443]) into one entry per port on read
+// ({TCP,[443]},{TCP,[8443]}). Because protocol_ports is an author-supplied
+// (Optional) attribute, replacing the grouped planned value with the flattened
+// API value violates Terraform's "planned value must equal applied value"
+// contract, producing "Provider produced inconsistent result after apply". When
+// both sets describe the same (protocol, port) / (protocol, range) membership we
+// keep the author's grouped representation so plan == apply; genuine drift still
+// surfaces the API value.
+func reconcileProtocolPorts(ctx context.Context, apiSet, reference types.Set, diags *diag.Diagnostics) types.Set {
+	if reference.IsNull() || reference.IsUnknown() {
+		return apiSet
+	}
+	apiKey, ok := canonicalProtocolPorts(ctx, apiSet, diags)
+	if !ok {
+		return apiSet
+	}
+	refKey, ok := canonicalProtocolPorts(ctx, reference, diags)
+	if !ok {
+		return apiSet
+	}
+	if apiKey == refKey {
+		return reference
+	}
+	return apiSet
+}
+
+// canonicalProtocolPorts expands a protocol_ports set into a sorted, grouping-
+// independent key so that a grouped entry and its API-flattened equivalent
+// compare equal. Returns ok=false (fall back to the API value) if the set is
+// null/unknown or cannot be decoded.
+func canonicalProtocolPorts(ctx context.Context, set types.Set, diags *diag.Diagnostics) (string, bool) {
+	if set.IsNull() || set.IsUnknown() {
+		return "", false
+	}
+
+	var tokens []string
+	for _, el := range set.Elements() {
+		obj, ok := el.(types.Object)
+		if !ok {
+			return "", false
+		}
+
+		var pp ProtocolPort
+		if d := obj.As(ctx, &pp, basetypes.ObjectAsOptions{}); d.HasError() {
+			diags.Append(d...)
+			return "", false
+		}
+		proto := pp.Protocol.ValueString()
+
+		emitted := false
+		if utils.HasValue(pp.Ports) {
+			var ports []types.Int64
+			if d := pp.Ports.ElementsAs(ctx, &ports, false); d.HasError() {
+				diags.Append(d...)
+				return "", false
+			}
+			for _, p := range ports {
+				if utils.HasValue(p) {
+					tokens = append(tokens, fmt.Sprintf("%s|p|%d", proto, p.ValueInt64()))
+					emitted = true
+				}
+			}
+		}
+
+		if utils.HasValue(pp.PortRange) {
+			var pr PortRange
+			if d := pp.PortRange.As(ctx, &pr, basetypes.ObjectAsOptions{}); d.HasError() {
+				diags.Append(d...)
+				return "", false
+			}
+			tokens = append(tokens, fmt.Sprintf("%s|r|%d-%d", proto, pr.From.ValueInt64(), pr.To.ValueInt64()))
+			emitted = true
+		}
+
+		// Protocol-only entry (e.g. ICMP) still contributes a stable token so it
+		// is not indistinguishable from an empty set.
+		if !emitted {
+			tokens = append(tokens, fmt.Sprintf("%s|bare", proto))
+		}
+	}
+
+	sort.Strings(tokens)
+	return strings.Join(tokens, ","), true
 }
 
 func (r *privateAppResource) parsePublishedAppDomain(

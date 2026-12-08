@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 	utils "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/utils"
 )
 
@@ -38,6 +39,7 @@ func (r *applicationControlPolicyResource) Schema(_ context.Context, _ resource.
 				},
 			},
 			"published_time": schema.StringAttribute{
+				CustomType:  timetypes.FlexibleTimestampType{},
 				Description: "Last published time from audit",
 				Computed:    true,
 			},

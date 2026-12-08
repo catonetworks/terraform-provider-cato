@@ -108,7 +108,7 @@ func (r *privateAppResource) Read(ctx context.Context, req resource.ReadRequest,
 		return
 	}
 
-	hydratedState, diags, hydrateErr := r.hydratePrivateAppState(ctx, state.ID.ValueString())
+	hydratedState, diags, hydrateErr := r.hydratePrivateAppState(ctx, state.ID.ValueString(), state.ProtocolPorts)
 	if hydrateErr != nil {
 		resp.Diagnostics.Append(diags...)
 		// Check if private-app was found
@@ -171,8 +171,8 @@ func (r *privateAppResource) Update(ctx context.Context, req resource.UpdateRequ
 		return
 	}
 
-	// Hydrate state from API
-	hydratedState, diags, hydrateErr := r.hydratePrivateAppState(ctx, id)
+	// Hydrate state from API, preferring the plan's protocol_ports grouping.
+	hydratedState, diags, hydrateErr := r.hydratePrivateAppState(ctx, id, plan.ProtocolPorts)
 	if hydrateErr != nil {
 		resp.Diagnostics.Append(diags...)
 		resp.Diagnostics.AddError("Error hydrating private-app state", hydrateErr.Error())
@@ -220,8 +220,8 @@ func convertCreateInput(
 	defer func() { *priorDiags = diags }()
 	plan.ID = types.StringValue(result.GetPrivateApplication().GetCreatePrivateApplication().GetApplication().GetID())
 
-	// Hydrate state from API
-	resultHydratedState, diags, hydrateErr := r.hydratePrivateAppState(ctx, plan.ID.ValueString())
+	// Hydrate state from API, preferring the plan's protocol_ports grouping.
+	resultHydratedState, diags, hydrateErr := r.hydratePrivateAppState(ctx, plan.ID.ValueString(), plan.ProtocolPorts)
 	if hydrateErr != nil {
 		diagnostics.Append(diags...)
 		diagnostics.AddError("Error hydrating privateApp state", hydrateErr.Error())
@@ -230,11 +230,15 @@ func convertCreateInput(
 	return resultHydratedState
 }
 
-// hydratePrivateAppState fetches the current state of a privateApp from the API
-// It takes a plan parameter to match config members with API members correctly
+// hydratePrivateAppState fetches the current state of a privateApp from the API.
+// referenceProtocolPorts is the author-supplied protocol_ports set to prefer
+// (the plan on create/update, prior state on read); it is used to keep the
+// configured grouping when the API returns a semantically equivalent but
+// flattened set (see reconcileProtocolPorts).
 func (r *privateAppResource) hydratePrivateAppState(
 	ctx context.Context,
 	privateAppID string,
+	referenceProtocolPorts types.Set,
 ) (*Model, diag.Diagnostics, error) {
 	var diags diag.Diagnostics
 	input := convertHydratePrivateAppStateValues(privateAppID)
@@ -272,6 +276,11 @@ func (r *privateAppResource) hydratePrivateAppState(
 		Published:          types.BoolValue(app.Published),
 		PublishedAppDomain: r.parsePublishedAppDomain(ctx, app.PublishedAppDomain, &diags),
 	}
+
+	// Keep the author's grouped protocol_ports representation when the API
+	// returns a semantically equivalent (flattened) set, so plan == apply.
+	state.ProtocolPorts = reconcileProtocolPorts(ctx, state.ProtocolPorts, referenceProtocolPorts, &diags)
+
 	return state, diags, nil
 }
 

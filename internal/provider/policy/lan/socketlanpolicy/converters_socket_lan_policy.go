@@ -3,6 +3,7 @@ package socketlanpolicy
 import (
 	cato_go_sdk "github.com/catonetworks/cato-go-sdk"
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 	types "github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -27,7 +28,7 @@ func convertReadState(published, draft *cato_go_sdk.PolicySocketLanPolicy_Policy
 		Enabled: types.BoolValue(published.GetEnabled()),
 	}
 	if audit := published.GetAudit(); audit != nil {
-		out.PublishedTime = types.StringValue(audit.GetPublishedTime())
+		out.PublishedTime = timetypes.NewValue(audit.GetPublishedTime())
 		out.PublishedBy = types.StringValue(audit.GetPublishedBy())
 	}
 	if revision := draft.GetRevision(); revision != nil {

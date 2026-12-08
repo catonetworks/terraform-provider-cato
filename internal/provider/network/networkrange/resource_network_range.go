@@ -304,6 +304,12 @@ func (r *networkRangeResource) hydrateNetworkRangeState(ctx context.Context, cfg
 	dhcpSettingsObj := dhcp.SettingsDefaultForRangeType(ctx, responseRange.RangeType, diags)
 	if !isDhcpSettingsDefault && responseRange.DhcpSettings != nil {
 		dhcpSettingsObj = dhcp.ParseSettings(ctx, r.dhcpClient(), responseRange.DhcpSettings, diags)
+	}
+	// Preserve an explicitly planned/prior dhcp_microsegmentation=false on BOTH paths,
+	// including the default (ACCOUNT_DEFAULT/DHCP_DISABLED) sentinel: the API reports no
+	// microsegmentation for those types, but a config may legally set it to false, and
+	// overwriting that planned false with null is an inconsistent result after apply.
+	if state != nil {
 		dhcpSettingsObj = dhcp.PreservePlannedMicrosegmentation(ctx, dhcpSettingsObj, state.DhcpSettings, diags)
 	}
 	if diags.HasError() {

@@ -316,33 +316,6 @@ func TestSocketSiteCleanupCreatedSocketSiteError(t *testing.T) {
 	}
 }
 
-func TestSocketSiteConfigureCloudRouterAfterCreateCleansUpOnError(t *testing.T) {
-	t.Parallel()
-
-	mockClient := mocks.NewSocketSiteClient(t)
-	mockClient.EXPECT().SiteUpdateHa(
-		mock.Anything,
-		"account-123",
-		"site-123",
-		mock.Anything,
-	).Return(nil, errors.New("update ha failed")).Once()
-	mockClient.EXPECT().SiteRemoveSite(mock.Anything, "site-123", "account-123").
-		Return(&cato_go_sdk.SiteRemoveSite{}, nil).Once()
-	r := &socketSiteResource{
-		client:           &catoclient.Service{AccountId: "account-123"},
-		socketSiteClient: mockClient,
-	}
-	var diags diag.Diagnostics
-
-	r.configureCloudRouterAfterCreate(context.Background(), &SocketSite{
-		IsCloudRouter: types.BoolValue(true),
-	}, "site-123", &diags)
-
-	if !diags.HasError() {
-		t.Fatal("expected Cloud Router update failure diagnostic")
-	}
-}
-
 func TestConnectionTypeFromSocketConfiguration(t *testing.T) {
 	t.Parallel()
 

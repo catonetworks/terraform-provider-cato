@@ -93,6 +93,24 @@ var InterfaceByConnType = map[cato_models.SiteConnectionTypeEnum]cato_models.Soc
 	cato_models.SiteConnectionTypeEnumSocketX1700:    cato_models.SocketInterfaceIDEnumInt3,
 }
 
+// NativeRangeInterfaceByConnType is the authoritative set of socket interface
+// indexes a native range may be placed on, per connection type. It is defined
+// only for models whose LAN port set is a known closed set; connection types
+// absent from this map fall back to the coarse connTypesWithInterfaceIndex
+// allow-list (plus the create-time rollback safety net).
+//
+// This exists to reject cross-model mistakes up front — e.g. an INT_5 index
+// (the X1600/X1700 native-LAN default) copied onto a SOCKET_X1500, which has no
+// INT_* ports and whose native LAN lives on LAN1/LAN2. Without this, such a
+// config creates a site and only fails later at exchangeSocketPorts ("socket
+// interface not found for interfaceId INT_5").
+var NativeRangeInterfaceByConnType = map[cato_models.SiteConnectionTypeEnum][]cato_models.SocketInterfaceIDEnum{
+	cato_models.SiteConnectionTypeEnumSocketX1500: {
+		cato_models.SocketInterfaceIDEnumLan1,
+		cato_models.SocketInterfaceIDEnumLan2,
+	},
+}
+
 type nativeInterfaceDetails struct {
 	interfaceIndex *string
 	interfaceID    *string

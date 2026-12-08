@@ -3,6 +3,7 @@ package wfpolicy
 import (
 	"context"
 
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -28,6 +29,7 @@ func (r *wanFirewallPolicyResource) Schema(_ context.Context, _ resource.SchemaR
 				Required:    true,
 			},
 			"published_time": schema.StringAttribute{
+				CustomType:  timetypes.FlexibleTimestampType{},
 				Description: "Last published time from audit",
 				Computed:    true,
 			},

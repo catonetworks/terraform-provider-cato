@@ -96,8 +96,8 @@ func ReferenceSet(value attr.Value, d *diag.Diagnostics) []*m.ContainerRefInput 
 }
 
 // validSyncScalars retains common container synchronization semantics.
-func validSyncScalars(n types.Object, interval types.Int64, unit, u types.String) bool {
-	if n.IsNull() || n.IsUnknown() || interval.IsNull() || interval.IsUnknown() {
+func validSyncScalars(interval types.Int64, unit, u types.String) bool {
+	if interval.IsNull() || interval.IsUnknown() {
 		return false
 	}
 	return ValidInterval(interval.ValueInt64()) &&
@@ -197,33 +197,46 @@ func BuildSync(fileType types.String, syncData types.Object, d *diag.Diagnostics
 		okU := a["time_unit"].(types.String)
 	u,
 		okURL := a["url"].(types.String)
-	if !ok || !okI || !okU || !okURL || !validSyncScalars(n, interval, unit, u) {
+	if !ok || !okI || !okU || !okURL || !validSyncScalars(interval, unit, u) {
 		d.AddError("Invalid sync settings",
-			"Use a positive Int32 interval, HOUR/DAY, notifications and an HTTPS URL without user credentials or fragments.")
+			"Use a positive Int32 interval, HOUR/DAY and an HTTPS URL without user credentials or fragments.")
 		return nil
 	}
 
-	refs := n.Attributes()
-	ml, sg, wh := ReferenceSet(refs["mailing_list"], d), ReferenceSet(refs["subscription_group"], d), ReferenceSet(refs["webhook"], d)
-	ValidateDestinations([]int{len(ml), len(sg), len(wh)}, d)
-
+	// notifications is optional: the API's CreateContainerSyncDataNotificationInput
+	// defaults every destination list to [] and only requires the wrapper object, so
+	// an absent/null/unknown (Computed) notifications means "no sync-failure
+	// destinations" - a valid configuration. Any combination of the three types is
+	// allowed; there is no exactly-one requirement.
 	notify := &m.CreateContainerSyncDataNotificationInput{MailingList: []*m.SubscriptionMailingListRefInput{},
 		SubscriptionGroup: []*m.SubscriptionGroupRefInput{},
 		Webhook:           []*m.SubscriptionWebhookRefInput{}}
-	for _, ref := range ml {
-		notify.MailingList = append(notify.MailingList,
-			&m.SubscriptionMailingListRefInput{By: ref.By,
-				Input: ref.Input})
+	if !n.IsNull() && !n.IsUnknown() {
+		refs := n.Attributes()
+		ml, sg, wh := ReferenceSet(refs["mailing_list"], d), ReferenceSet(refs["subscription_group"], d), ReferenceSet(refs["webhook"], d)
+		for _, ref := range ml {
+			notify.MailingList = append(notify.MailingList,
+				&m.SubscriptionMailingListRefInput{By: ref.By,
+					Input: ref.Input})
+		}
+		for _, ref := range sg {
+			notify.SubscriptionGroup = append(notify.SubscriptionGroup,
+				&m.SubscriptionGroupRefInput{By: ref.By,
+					Input: ref.Input})
+		}
+		for _, ref := range wh {
+			notify.Webhook = append(notify.Webhook,
+				&m.SubscriptionWebhookRefInput{By: ref.By,
+					Input: ref.Input})
+		}
 	}
-	for _, ref := range sg {
-		notify.SubscriptionGroup = append(notify.SubscriptionGroup,
-			&m.SubscriptionGroupRefInput{By: ref.By,
-				Input: ref.Input})
-	}
-	for _, ref := range wh {
-		notify.Webhook = append(notify.Webhook,
-			&m.SubscriptionWebhookRefInput{By: ref.By,
-				Input: ref.Input})
+	// The Cato API rejects a URL-synced container with no notification method
+	// ("At least one notification method must be provided"), so enforce it here at
+	// plan time rather than surfacing an opaque downstream error at apply.
+	if len(notify.MailingList)+len(notify.SubscriptionGroup)+len(notify.Webhook) == 0 {
+		d.AddError("Invalid notifications",
+			"URL-synced containers require at least one notification destination (mailing_list, subscription_group, or webhook).")
+		return nil
 	}
 	return &m.CreateContainerSyncDataInput{Notifications: notify,
 		TimeInterval: interval.ValueInt64(),

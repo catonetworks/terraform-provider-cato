@@ -6,6 +6,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/utils"
 )
 
@@ -32,11 +33,11 @@ func parsePolicy(p *cato_go_sdk.PolicyZtnaAlwaysOnPolicy) *PolicyModel {
 	policy := p.GetPolicy().GetZtnaAlwaysOn().GetPolicy()
 	state := &PolicyModel{
 		Enabled:       types.BoolValue(policy.GetEnabled()),
-		PublishedTime: types.StringNull(), PublishedBy: types.StringNull(),
+		PublishedTime: timetypes.NewNull(), PublishedBy: types.StringNull(),
 		RevisionID: types.StringNull(), RevisionName: types.StringNull(),
 	}
 	if audit := policy.GetAudit(); audit != nil {
-		state.PublishedTime = types.StringValue(audit.GetPublishedTime())
+		state.PublishedTime = timetypes.NewValue(audit.GetPublishedTime())
 		state.PublishedBy = types.StringValue(audit.GetPublishedBy())
 	}
 	if revision := policy.GetRevision(); revision != nil {

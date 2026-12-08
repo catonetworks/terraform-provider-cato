@@ -77,6 +77,93 @@ func TestCloudRouterValidatorValidate(t *testing.T) {
 	}
 }
 
+func TestCheckInterfaceIndexValidPerConnType(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]struct {
+		connectionType cato_models.SiteConnectionTypeEnum
+		interfaceIndex types.String
+		wantError      bool
+	}{
+		"X1500 default LAN1 ok": {
+			connectionType: cato_models.SiteConnectionTypeEnumSocketX1500,
+			interfaceIndex: types.StringValue("LAN1"),
+		},
+		"X1500 LAN2 ok": {
+			connectionType: cato_models.SiteConnectionTypeEnumSocketX1500,
+			interfaceIndex: types.StringValue("LAN2"),
+		},
+		"X1500 INT_5 rejected (cross-model)": {
+			connectionType: cato_models.SiteConnectionTypeEnumSocketX1500,
+			interfaceIndex: types.StringValue("INT_5"),
+			wantError:      true,
+		},
+		"X1600 INT_5 default ok": {
+			connectionType: cato_models.SiteConnectionTypeEnumSocketX1600,
+			interfaceIndex: types.StringValue("INT_5"),
+		},
+		"no interface_index is skipped": {
+			connectionType: cato_models.SiteConnectionTypeEnumSocketX1500,
+			interfaceIndex: types.StringNull(),
+		},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			var diags diag.Diagnostics
+			err := NativeRangeValidator{}.checkInterfaceIndex(&diags,
+				NativeRange{InterfaceIndex: tt.interfaceIndex}, tt.connectionType)
+
+			if (err != nil) != tt.wantError || diags.HasError() != tt.wantError {
+				t.Fatalf("expected error=%t, got err=%v diags=%+v", tt.wantError, err, diags)
+			}
+		})
+	}
+}
+
+func TestValidateSiteInterfaceConfig(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]struct {
+		connectionType types.String
+		wantError      bool
+	}{
+		"supported connection type passes": {
+			connectionType: types.StringValue("SOCKET_X1500"),
+		},
+		"unsupported connection type rejected before create": {
+			connectionType: types.StringValue("SOCKET_BOGUS9999"),
+			wantError:      true,
+		},
+		"unknown connection type is skipped": {
+			connectionType: types.StringUnknown(),
+		},
+		"null connection type is skipped": {
+			connectionType: types.StringNull(),
+		},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			r := &socketSiteResource{}
+			plan := &SocketSite{
+				ConnectionType: tt.connectionType,
+				NativeRange:    types.ObjectNull(SiteNativeRangeResourceAttrTypes),
+			}
+			var diags diag.Diagnostics
+			r.validateSiteInterfaceConfig(context.Background(), plan, &diags)
+
+			if gotError := diags.HasError(); gotError != tt.wantError {
+				t.Fatalf("expected error=%t, got %t: %+v", tt.wantError, gotError, diags)
+			}
+		})
+	}
+}
+
 func TestCloudRouterValidatorValidateBoolReadsConnectionTypeFromConfig(t *testing.T) {
 	t.Parallel()
 

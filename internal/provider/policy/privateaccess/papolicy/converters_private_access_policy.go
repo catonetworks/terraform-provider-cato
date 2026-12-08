@@ -5,6 +5,7 @@ import (
 
 	cato_go_sdk "github.com/catonetworks/cato-go-sdk"
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 	diag "github.com/hashicorp/terraform-plugin-framework/diag"
 	types "github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -21,7 +22,7 @@ func (r *privAccessPolicyResource) parseAudit(
 	if aud != nil {
 		tfAudit := PolicyAudit{
 			PublishedBy:   types.StringValue(aud.PublishedBy),
-			PublishedTime: types.StringValue(aud.PublishedTime),
+			PublishedTime: timetypes.NewValue(aud.PublishedTime),
 		}
 		auditObj, objectDiags = types.ObjectValueFrom(ctx, PolicyAuditTypes, tfAudit)
 		diags.Append(objectDiags...)
