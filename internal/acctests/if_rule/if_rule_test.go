@@ -99,6 +99,9 @@ func TestAccInternetFw_IDName(t *testing.T) {
 	defer mockSrv.Close()
 	mockSrv.Run()
 	cfg := newInternetFwCfg(t)
+	if !accmock.ACCMockActive {
+		cfg.users = []acc.Ref{createFirewallTestUser(t), createFirewallTestUser(t)}
+	}
 	res := "cato_if_rule.id_name"
 
 	resource.Test(t, resource.TestCase{
@@ -110,6 +113,9 @@ func TestAccInternetFw_IDName(t *testing.T) {
 				Config: cfg.getTfConfigIDName(0),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					acc.PrintAttributes(res),
+					resource.TestCheckResourceAttr(res, "rule.source.user.#", "2"),
+					resource.TestCheckTypeSetElemNestedAttrs(res, "rule.source.user.*", map[string]string{"id": cfg.users[0].ID, "name": cfg.users[0].Name}),
+					resource.TestCheckTypeSetElemNestedAttrs(res, "rule.source.user.*", map[string]string{"id": cfg.users[1].ID, "name": cfg.users[1].Name}),
 				),
 			},
 		},
