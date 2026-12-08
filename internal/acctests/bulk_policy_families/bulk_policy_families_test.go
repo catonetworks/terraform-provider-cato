@@ -77,8 +77,7 @@ func runBulkPolicyFamily(t *testing.T, prefix string) {
 			return `action="EXCLUDE", routing_priority="TUNNEL", coverage="ALL", platform=["WINDOWS"], destination={domain=["validation.invalid"]}`
 		}},
 		{"dynamic_ip_allocation", func(t *testing.T) string {
-			ranges := acc.GetGlobalIPRanges(t)
-			return fmt.Sprintf(`range={global_ip_range={id=%q}}`, ranges[0].ID)
+			return fmt.Sprintf(`range={global_ip_range={id=%q}}`, createDynamicIPRange(t))
 		}},
 		{"terminal_server", func(t *testing.T) string {
 			return fmt.Sprintf(`allowed_host_ip={id=%q}`, globalIPRangeID(t))
@@ -241,6 +240,35 @@ func readPublishedPolicy(ctx context.Context, t *testing.T, family string) (any,
 		return nil, fmt.Errorf("no published-policy reader for %s", family)
 	}
 	return response, err
+}
+
+// Own only this test's range; fixed account-wide fixtures can collide with
+// ranges left by interrupted runs or take ownership of unrelated objects.
+func createDynamicIPRange(t *testing.T) string {
+	t.Helper()
+	client := acc.GetClient(t)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	result, err := client.ObjectCreateGlobalIPRangeBulk(ctx, acc.CatoAccountID, []*cato_models.CreateGlobalIPRangeInput{{
+		Name: acc.GetRandName("bulk_dynamic_ip"), IPRange: acc.GetRandNetworkPrefix() + ".0/24",
+	}})
+	if err != nil {
+		t.Fatalf("create isolated IP range: %v", err)
+	}
+	ranges := result.GetObject().GetCreateGlobalIPRangeBulk().GetGlobalIPRange()
+	if len(ranges) != 1 || ranges[0].GetID() == "" {
+		t.Fatal("IP range creation returned no identity")
+	}
+	id := ranges[0].GetID()
+	t.Cleanup(func() {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cleanupCancel()
+		_, deleteErr := client.ObjectDeleteGlobalIPRangeBulk(cleanupCtx, acc.CatoAccountID, []*cato_models.GlobalIPRangeRefInput{{By: cato_models.ObjectRefByID, Input: id}})
+		if deleteErr != nil {
+			t.Errorf("delete isolated IP range %s: %v", id, deleteErr)
+		}
+	})
+	return id
 }
 
 // Fixture discovery must never create or delete shared account objects.
