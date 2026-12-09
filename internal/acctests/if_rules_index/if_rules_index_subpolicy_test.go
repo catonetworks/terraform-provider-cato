@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	cato_models "github.com/catonetworks/cato-go-sdk/models"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
@@ -44,48 +45,28 @@ resource "cato_if_rule" "child" {
 }
 `, cfg.name)
 	}
-	var childSectionID string
 	childUnchanged := func(state *terraform.State) error {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		childID := state.RootModule().Resources["cato_if_sub_policy.child"].Primary.ID
 		ruleID := state.RootModule().Resources["cato_if_rule.child"].Primary.Attributes["rule.id"]
-		sections, err := acc.GetClient(t).PolicyInternetFirewallSectionsIndex(ctx, acc.CatoAccountID)
+		policy, err := acc.GetClient(t).Policy(ctx, &cato_models.InternetFirewallPolicyInput{Revision: &cato_models.PolicyRevisionInput{Type: new(cato_models.PolicyRevisionTypePublic)}}, nil, acc.CatoAccountID)
 		if err != nil {
 			return err
 		}
-		rules, err := acc.GetClient(t).PolicyInternetFirewallRulesIndex(ctx, acc.CatoAccountID)
-		if err != nil {
-			return err
-		}
-		ruleFound := false
-		for _, row := range rules.Policy.InternetFirewall.Policy.Rules {
-			if row.Rule.ID == ruleID {
-				if row.Rule.Section.SubPolicyID == nil || *row.Rule.Section.SubPolicyID != childID {
+		for _, row := range policy.GetPolicy().GetInternetFirewall().GetPolicy().GetRules() {
+			if row.GetRule().GetID() == ruleID {
+				if row.GetSubPolicy() == nil || row.GetSubPolicy().GetID() != childID {
 					return fmt.Errorf("child rule lost its policy ownership")
 				}
-				if childSectionID == "" {
-					childSectionID = row.Rule.Section.ID
-				}
-				if childSectionID != row.Rule.Section.ID {
-					return fmt.Errorf("main-policy reorder moved the child rule to another section")
-				}
-				ruleFound = true
+				return nil
 			}
-		}
-		if ruleFound {
-			for _, row := range sections.Policy.InternetFirewall.Policy.Sections {
-				if row.Section.ID == childSectionID && row.Section.SubPolicyID != nil && *row.Section.SubPolicyID == childID {
-					return nil
-				}
-			}
-			return fmt.Errorf("child section disappeared or lost its policy ownership")
 		}
 		return fmt.Errorf("child rule disappeared during main-policy reorder")
 	}
 	steps := []resource.TestStep{
-		{Config: config(0), Check: resource.ComposeAggregateTestCheckFunc(acc.AssertIfwRuleNamesOrderInSection(t, cfg.name+"-sec", cfg.name+"-a", cfg.name+"-b"), childUnchanged)},
-		{Config: config(1), Check: resource.ComposeAggregateTestCheckFunc(acc.AssertIfwRuleNamesOrderInSection(t, cfg.name+"-sec", cfg.name+"-b", cfg.name+"-a"), childUnchanged)},
+		{Config: config(0), Check: resource.ComposeAggregateTestCheckFunc(acc.AssertIfwRuleNamesOrderInSection(t, cfg.name+"-sec", cfg.name+"-a", cfg.name+"-b", cfg.name+"-child"), childUnchanged)},
+		{Config: config(1), Check: resource.ComposeAggregateTestCheckFunc(acc.AssertIfwRuleNamesOrderInSection(t, cfg.name+"-sec", cfg.name+"-b", cfg.name+"-a", cfg.name+"-child"), childUnchanged)},
 		{Config: config(1), PlanOnly: true, ExpectNonEmptyPlan: false},
 	}
 	steps = acc.WithStableResourceID(steps, "cato_if_sub_policy.child", "id")

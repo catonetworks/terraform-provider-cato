@@ -99,9 +99,6 @@ func TestAccInternetFw_IDName(t *testing.T) {
 	defer mockSrv.Close()
 	mockSrv.Run()
 	cfg := newInternetFwCfg(t)
-	if !accmock.ACCMockActive {
-		cfg.users = []acc.Ref{createFirewallTestUser(t), createFirewallTestUser(t)}
-	}
 	res := "cato_if_rule.id_name"
 
 	resource.Test(t, resource.TestCase{

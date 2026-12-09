@@ -92,6 +92,10 @@ To enable the additional suites on every randomly assigned account:
 - Enable `PPS_UA_TERMINAL_SERVER_UI` for Terminal Server. Enable
   `PPS_WEB_PROXY_UI` through a Tag Rollout with an explicit Include audience,
   because it has a migration action.
+- For LAN firewall sub-policy coverage, complete the supported LAN RBAC rollout
+  (including `LAN_FW_PPS_RBAC`) and use a CI identity permitted to edit the main
+  policy and newly created sub-policies. A role-denied response is a fixture or
+  rollout failure; the required-acceptance gate must remain enabled.
 - Enable `ADD_SECONDARY_ON_HA_SITE_CREATION` and set
   `TFACC_ALLOW_UNREGISTERED_SECONDARY_SITE=1` for AWS/Azure secondary sites.
 - Configure a dedicated static-IP subnet under IP Allocation Policy > Settings.

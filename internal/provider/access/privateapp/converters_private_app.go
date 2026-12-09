@@ -367,3 +367,14 @@ func privateApplicationInputFromTerraform(
 		PublishedAppDomain: r.preparePublishedAppDomain(ctx, plan.PublishedAppDomain, diagnostics),
 	}
 }
+
+// API defaults are computed state, not an instruction to replace a probe during
+// an unrelated app update. Only send probing when the author configured it.
+func (r *privateAppResource) preparePrivateAppProbingUpdate(
+	ctx context.Context, planned, configured types.Object, diags *diag.Diagnostics,
+) *cato_models.PrivateAppProbingInput {
+	if !utils.HasValue(configured) {
+		return nil
+	}
+	return r.preparePrivateAppProbing(ctx, planned, diags)
+}
