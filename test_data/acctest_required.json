@@ -95,7 +95,6 @@
     "TestAccInternetFw_AppCategoriesDuplicateReferences",
     "TestAccInternetFw_Application",
     "TestAccInternetFw_Full",
-    "TestAccInternetFw_IDName",
     "TestAccInternetFw_InvalidDestinationApplicationRef",
     "TestAccInternetFw_ServiceEmptyKnownAfterRefresh",
     "TestAccInternetFw_Simple",
@@ -108,7 +107,6 @@
   "firewall_sub_policy": [
     "TestAccIfSubPolicy",
     "TestAccIfSubPolicyPosition",
-    "TestAccLfSubPolicy",
     "TestAccWfSubPolicy"
   ],
   "tls_rule": [

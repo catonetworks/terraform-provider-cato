@@ -49,3 +49,20 @@ Cato API calls, before starting live acceptance tests. To run those helper tests
 go test -tags=acctest ./internal/acctests/acc ./internal/acctests/mailing_list \
   -run '^Test(WithStableResourceID|CheckPolicyPlacement|RequireLiveSkipsBeforeFixtures|PolicyAccessDenied|RequirePolicyAccess|CleanupMutationErrors|DiscardWanFirewallPolicyRevision|EligibleMailingListAdmin|FindMailingListAdmin)$'
 ```
+
+### Temporary STA acceptance exceptions
+
+CI explicitly skips two tests in `acctest_required.py`, with reasons printed in
+workflow logs and the Go skip messages:
+
+- `TestAccInternetFw_IDName`: ENG-184283 — STA rejects mixed ID/name user
+  references with `ruleHasInvalidEntity`. Restore required coverage after the
+  backend fix is deployed.
+- `TestAccLfSubPolicy`: the STA CI pool rejects LAN sub-policy creation based on
+  role. Restore required coverage after the `LAN_FW_PPS_RBAC` rollout and
+  main/sub-policy edit permissions are configured for every pool account.
+
+These exceptions leave 62 related cases required to pass live validation. They
+apply only to the CI environment preparation; local acceptance runs can verify
+when the blockers are resolved. Remove each exception and restore its entry in
+`acctest_required.json` together. Password rotation remains excluded separately.
