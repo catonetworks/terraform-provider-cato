@@ -92,10 +92,14 @@ To enable the additional suites on every randomly assigned account:
 - Enable `PPS_UA_TERMINAL_SERVER_UI` for Terminal Server. Enable
   `PPS_WEB_PROXY_UI` through a Tag Rollout with an explicit Include audience,
   because it has a migration action.
+  The bulk Terminal Server and Dynamic IP Allocation tests create and clean up
+  their own global IP ranges; they do not need a shared range fixture.
 - For LAN firewall sub-policy coverage, complete the supported LAN RBAC rollout
   (including `LAN_FW_PPS_RBAC`) and use a CI identity permitted to edit the main
   policy and newly created sub-policies. A role-denied response is a fixture or
-  rollout failure; the required-acceptance gate must remain enabled.
+  rollout failure. This case is currently an explicit
+  [temporary STA exception](../README.md#temporary-sta-acceptance-exceptions);
+  restore it to the required gate after the pool prerequisites are corrected.
 - Enable `ADD_SECONDARY_ON_HA_SITE_CREATION` and set
   `TFACC_ALLOW_UNREGISTERED_SECONDARY_SITE=1` for AWS/Azure secondary sites.
 - Configure a dedicated static-IP subnet under IP Allocation Policy > Settings.
@@ -125,7 +129,5 @@ Remaining prerequisites are explicit: account CRUD requires a reseller-capable
 key; license/App Connector bandwidth tests require active pooled-bandwidth
 licenses; physical Cloud Interconnect needs a PoP advertising the isolated
 `CrossConnetMock` provider with `DOT1Q`. The trial pool has neither the licenses
-nor an eligible mock PoP. Bulk Site Web Proxy rule creation remains blocked by
-the backend rejecting `transportProtocol`, including requests that omit it;
-policy access and standalone section CRUD are available. Keep that specific
-bulk test excluded with its backend reason until the API supports creation.
+nor an eligible mock PoP. Bulk Site Web Proxy coverage is required in PR
+validation and uses an owned fixture site with authentication disabled.
