@@ -28,7 +28,8 @@ func TestAccIfRulesIndex_ReorderWithChildPolicy(t *testing.T) {
 resource "cato_if_sub_policy" "child" {
  name = "%[1]s-child"
  description = "bulk reorder child isolation"
- at = {position = "LAST_IN_POLICY"}
+ # Anchor the scope after an owned rule so section creation cannot race placement.
+ at = {position = "AFTER_RULE", ref = cato_if_rule.b.rule.id}
  scope = {enabled = false, source = {}, destination = {domain = ["child-scope.invalid"]}}
 }
 resource "cato_if_rule" "child" {
