@@ -5,7 +5,6 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -70,7 +69,7 @@ func (r *privateAppResource) schemaPrivateAppProbing() schema.SingleNestedAttrib
 		Optional:    true,
 		Computed:    true,
 		PlanModifiers: []planmodifier.Object{
-			objectplanmodifier.UseStateForUnknown(),
+			probingDefaultsModifier{},
 		},
 		Attributes: map[string]schema.Attribute{
 			"fault_threshold_down": schema.Int64Attribute{
@@ -80,9 +79,6 @@ func (r *privateAppResource) schemaPrivateAppProbing() schema.SingleNestedAttrib
 			"id": schema.StringAttribute{
 				Description: "Probing ID",
 				Computed:    true,
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 			},
 			"interval": schema.Int64Attribute{
 				Description: "Probing interval",
