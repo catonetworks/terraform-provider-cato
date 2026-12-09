@@ -1,398 +1,330 @@
 {
-  "source_commit": "8e5f124363427d94ce9bb319ec123c17dae08add",
+  "source_commit": "d562171b789cf124a68d1b824946e10eb65b854a",
   "invocation_overhead_seconds": 3.0,
   "packages": {
     "account": {
-      "seconds": 7.5,
-      "observed_seconds": 1.34,
+      "seconds": 13.41,
+      "observed_seconds": 0.36,
       "measurement_status": "estimated_skipped"
     },
     "admin": {
-      "seconds": 6.57
+      "seconds": 10.28
     },
     "always_on_policy": {
-      "seconds": 4.48
+      "seconds": 7.33
     },
     "always_on_rule": {
-      "seconds": 4.43
+      "seconds": 6.64
     },
     "always_on_rule_bulk": {
-      "seconds": 11.77
+      "seconds": 23.2
     },
     "always_on_section": {
-      "seconds": 6.5
+      "seconds": 9.8
     },
     "anti_malware_file_hash_policy": {
-      "seconds": 120.0,
-      "measurement_status": "estimated_unmeasured",
-      "estimate_note": "New suite retained when rebasing PR #212 onto main; conservative placeholder pending successful live timing."
+      "seconds": 6.22
     },
     "anti_malware_file_hash_rule": {
-      "seconds": 7.15
+      "seconds": 10.39
     },
     "anti_malware_file_hash_section": {
-      "seconds": 6.24
+      "seconds": 12.76
     },
     "app_connector": {
-      "seconds": 12.99
+      "seconds": 13.41,
+      "measurement_status": "measured_with_skips"
     },
     "app_tenant_restriction_policy": {
-      "seconds": 120.0,
-      "measurement_status": "estimated_unmeasured",
-      "estimate_note": "New suite retained when rebasing PR #212 onto main; conservative placeholder pending successful live timing."
+      "seconds": 4.44
     },
     "app_tenant_restriction_rule": {
-      "seconds": 10.44
+      "seconds": 20.08
     },
     "app_tenant_restriction_section": {
-      "seconds": 4.61
+      "seconds": 5.8
     },
     "application_control_policy": {
-      "seconds": 7.09
+      "seconds": 9.77
     },
     "application_control_rule": {
-      "seconds": 15.96
+      "seconds": 30.57
     },
     "application_control_section": {
-      "seconds": 5.23
+      "seconds": 7.09
     },
     "bgp_peer": {
-      "seconds": 14.04,
-      "measurement_status": "measured_local"
+      "seconds": 23.26
     },
     "bulk_amfh_move_rule": {
-      "seconds": 120.0,
-      "measurement_status": "estimated_unmeasured",
-      "estimate_note": "New suite retained when rebasing PR #212 onto main; conservative placeholder pending successful live timing."
+      "seconds": 14.31
     },
     "bulk_atr_move_rule": {
-      "seconds": 120.0,
-      "measurement_status": "estimated_unmeasured",
-      "estimate_note": "New suite retained when rebasing PR #212 onto main; conservative placeholder pending successful live timing."
+      "seconds": 15.91
     },
     "bulk_policy_families": {
-      "seconds": 49.64,
+      "seconds": 117.66,
       "tests": {
-        "TestAccBulkPolicyFamilies_AntiMalwareFileHash": 5.17,
-        "TestAccBulkPolicyFamilies_ClientConnectivity": 5.52,
-        "TestAccBulkPolicyFamilies_SplitTunnel": 4.8,
-        "TestAccBulkPolicyFamilies_DynamicIPAllocation": 5.15,
-        "TestAccBulkPolicyFamilies_TerminalServer": 5.27,
-        "TestAccBulkPolicyFamilies_SiteWebProxy": 5.64,
-        "TestAccBulkPolicyFamilies_SocketBypass": 5.64,
-        "TestAccBulkPolicyFamilies_SDPStaticIPAllocation": 5.85,
-        "TestAccBulkPolicyFamilies_RemotePortForward": 6.6
-      },
-      "estimated_tests": [
-        "TestAccBulkPolicyFamilies_SiteWebProxy"
-      ],
-      "measurement_status": "partial_local_backend_failure"
+        "TestAccBulkPolicyFamilies_AntiMalwareFileHash": 11.43,
+        "TestAccBulkPolicyFamilies_ClientConnectivity": 11.38,
+        "TestAccBulkPolicyFamilies_DynamicIPAllocation": 17.74,
+        "TestAccBulkPolicyFamilies_RemotePortForward": 14.47,
+        "TestAccBulkPolicyFamilies_SDPStaticIPAllocation": 13.06,
+        "TestAccBulkPolicyFamilies_SiteWebProxy": 12.15,
+        "TestAccBulkPolicyFamilies_SocketBypass": 14.6,
+        "TestAccBulkPolicyFamilies_SplitTunnel": 11.27,
+        "TestAccBulkPolicyFamilies_TerminalServer": 11.56
+      }
     },
     "bulk_st_move_rule": {
-      "seconds": 120.0,
-      "measurement_status": "estimated_unmeasured",
-      "estimate_note": "New suite retained when rebasing PR #212 onto main; conservative placeholder pending successful live timing."
+      "seconds": 15.81
     },
     "client_connectivity_policy": {
-      "seconds": 120.0,
-      "measurement_status": "estimated_unmeasured",
-      "estimate_note": "New suite retained when rebasing PR #212 onto main; conservative placeholder pending successful live timing."
+      "seconds": 6.08
     },
     "client_connectivity_rule": {
-      "seconds": 6.6
+      "seconds": 11.28
     },
     "client_connectivity_section": {
-      "seconds": 6.34
+      "seconds": 9.87
     },
     "cloud_interconnect_physical_connection": {
-      "seconds": 7.5,
-      "observed_seconds": 1.38,
+      "seconds": 13.41,
+      "observed_seconds": 0.56,
       "measurement_status": "estimated_skipped"
     },
     "cloud_interconnect_site": {
-      "seconds": 15.39
+      "seconds": 25.82
     },
     "custom_application": {
-      "seconds": 6.14
+      "seconds": 8.4
     },
     "dns_dhcp": {
-      "seconds": 79.93,
-      "measurement_status": "measured_local"
+      "seconds": 120.11
     },
     "dynamic_ip_allocation_policy": {
-      "seconds": 120.0,
-      "measurement_status": "estimated_unmeasured",
-      "estimate_note": "New suite retained when rebasing PR #212 onto main; conservative placeholder pending successful live timing."
+      "seconds": 5.22
     },
     "dynamic_ip_allocation_rule": {
-      "seconds": 13.36
+      "seconds": 23.56
     },
     "dynamic_ip_allocation_section": {
-      "seconds": 6.46
+      "seconds": 8.76
     },
     "firewall_sub_policy": {
-      "seconds": 55.16,
-      "measurement_status": "retained_failed"
+      "seconds": 56.92,
+      "measurement_status": "measured_with_skips"
     },
     "fqdn_container": {
-      "seconds": 12.65,
-      "measurement_status": "measured_local"
+      "seconds": 26.39
     },
     "global_ip_ranges": {
-      "seconds": 11.92
+      "seconds": 22.45
     },
     "group": {
-      "seconds": 4.7
+      "seconds": 6.74
     },
     "group_members": {
-      "seconds": 4.53
+      "seconds": 7.0
     },
     "if_rule": {
-      "seconds": 72.76,
-      "measurement_status": "retained_failed"
+      "seconds": 124.08,
+      "measurement_status": "measured_with_skips"
     },
     "if_rules_index": {
-      "seconds": 34.21
+      "seconds": 75.12
     },
     "if_section": {
-      "seconds": 8.82
+      "seconds": 16.09
     },
     "ip_address_range_container": {
-      "seconds": 12.58,
-      "measurement_status": "measured_local"
+      "seconds": 20.43
     },
     "ipsec_site": {
-      "seconds": 16.47,
-      "measurement_status": "measured_local"
+      "seconds": 23.98
     },
     "lan_interface": {
-      "seconds": 18.49
+      "seconds": 30.47
     },
     "lan_interface_lag_member": {
-      "seconds": 21.13
+      "seconds": 38.08
     },
     "license": {
-      "seconds": 7.5,
-      "observed_seconds": 1.84,
+      "seconds": 13.41,
+      "observed_seconds": 0.35,
       "measurement_status": "estimated_skipped"
     },
     "mailing_list": {
-      "seconds": 7.38
+      "seconds": 9.74
     },
     "network_range": {
-      "seconds": 30.46
+      "seconds": 51.78
     },
     "policy_toggles": {
-      "seconds": 65.0,
-      "measurement_status": "estimated_unmeasured",
-      "estimate_note": "Four live toggle tests with draft setup and cleanup."
+      "seconds": 35.27
     },
     "private_access_policy": {
-      "seconds": 16.43
+      "seconds": 29.96
     },
     "private_access_section": {
-      "seconds": 7.5
+      "seconds": 12.96
     },
     "private_app": {
-      "seconds": 3.75
+      "seconds": 10.25
     },
     "rbac_assignment": {
-      "seconds": 5.19
+      "seconds": 12.17
     },
     "remote_port_forward_policy": {
-      "seconds": 120.0,
-      "measurement_status": "estimated_unmeasured",
-      "estimate_note": "New suite retained when rebasing PR #212 onto main; conservative placeholder pending successful live timing."
+      "seconds": 6.46
     },
     "remote_port_forward_rule": {
-      "seconds": 9.87,
-      "measurement_status": "measured_local"
+      "seconds": 15.88
     },
     "remote_port_forward_section": {
-      "seconds": 7.5
+      "seconds": 12.15
     },
     "role": {
-      "seconds": 7.2
+      "seconds": 14.41
     },
     "sdp_static_ip_allocation_policy": {
-      "seconds": 120.0,
-      "measurement_status": "estimated_unmeasured",
-      "estimate_note": "New suite retained when rebasing PR #212 onto main; conservative placeholder pending successful live timing."
+      "seconds": 6.43
     },
     "sdp_static_ip_allocation_rule": {
-      "seconds": 9.37,
-      "measurement_status": "measured_local"
+      "seconds": 13.74
     },
     "sdp_static_ip_allocation_section": {
-      "seconds": 6.65
+      "seconds": 9.94
     },
     "secondary_aws_vsocket": {
-      "seconds": 10.94,
-      "measurement_status": "measured_local"
+      "seconds": 15.54
     },
     "secondary_azure_vsocket": {
-      "seconds": 10.84,
-      "measurement_status": "measured_local"
+      "seconds": 18.23
     },
     "site_web_proxy_policy": {
-      "seconds": 120.0,
-      "measurement_status": "estimated_unmeasured",
-      "estimate_note": "New suite retained when rebasing PR #212 onto main; conservative placeholder pending successful live timing."
+      "seconds": 5.75
     },
     "site_web_proxy_section": {
-      "seconds": 7.53,
-      "measurement_status": "measured_local"
+      "seconds": 10.67
     },
     "socket_bypass_policy": {
-      "seconds": 120.0,
-      "measurement_status": "estimated_unmeasured",
-      "estimate_note": "New suite retained when rebasing PR #212 onto main; conservative placeholder pending successful live timing."
+      "seconds": 5.76
     },
     "socket_bypass_rule": {
-      "seconds": 7.78
+      "seconds": 14.98
     },
     "socket_bypass_section": {
-      "seconds": 6.63
+      "seconds": 12.94
     },
     "socket_lan_firewall_rule": {
-      "seconds": 17.95
+      "seconds": 28.43
     },
     "socket_lan_network_rule": {
-      "seconds": 29.36
+      "seconds": 48.92
     },
     "socket_lan_section": {
-      "seconds": 4.46
+      "seconds": 6.26
     },
     "socket_site": {
-      "seconds": 177.61,
+      "seconds": 310.69,
       "tests": {
-        "TestAccSocketSite_ConnType": 65.42,
-        "TestAccSocketSite_DHCP": 27.7,
-        "TestAccSocketSite_DhcpSettingsNull": 22.98,
-        "TestAccSocketSite_Basic": 16.98,
-        "TestAccSocketSite_LocationEmptyCity": 13.93,
-        "TestAccSocketSite_Interface": 10.62,
-        "TestAccSocketSite_Location": 19.98
-      },
-      "measurement_status": "partial_failed",
-      "observed_seconds": 170.62,
-      "estimated_tests": [
-        "TestAccSocketSite_Location"
-      ]
+        "TestAccSocketSite_Basic": 30.2,
+        "TestAccSocketSite_ConnType": 113.4,
+        "TestAccSocketSite_DHCP": 43.32,
+        "TestAccSocketSite_DhcpSettingsNull": 42.99,
+        "TestAccSocketSite_Interface": 18.9,
+        "TestAccSocketSite_InvalidNativeInterface": 11.66,
+        "TestAccSocketSite_Location": 26.28,
+        "TestAccSocketSite_LocationEmptyCity": 23.94
+      }
     },
     "socket_webui_password": {
-      "seconds": 7.5,
+      "seconds": 13.41,
+      "observed_seconds": 0.69,
       "measurement_status": "estimated_skipped",
       "estimate_note": "Opt-in Socket password rotation suite. Routine CI skips the live test."
     },
     "split_tunnel_policy": {
-      "seconds": 120.0,
-      "measurement_status": "estimated_unmeasured",
-      "estimate_note": "New suite retained when rebasing PR #212 onto main; conservative placeholder pending successful live timing."
+      "seconds": 4.85
     },
     "split_tunnel_rule": {
-      "seconds": 15.72
+      "seconds": 24.71
     },
     "split_tunnel_section": {
-      "seconds": 6.59
+      "seconds": 10.76
     },
     "static_host": {
-      "seconds": 18.59
+      "seconds": 32.63
     },
     "subscription_group": {
-      "seconds": 8.49
+      "seconds": 10.87
     },
     "terminal_server_policy": {
-      "seconds": 120.0,
-      "measurement_status": "estimated_unmeasured",
-      "estimate_note": "New suite retained when rebasing PR #212 onto main; conservative placeholder pending successful live timing."
+      "seconds": 5.6
     },
     "terminal_server_rule": {
-      "seconds": 15.05,
-      "measurement_status": "measured_local"
+      "seconds": 24.81
     },
     "terminal_server_section": {
-      "seconds": 6.83,
-      "measurement_status": "measured_local"
+      "seconds": 11.76
     },
     "tls_inspection_section": {
-      "seconds": 4.28
+      "seconds": 6.85
     },
     "tls_rule": {
-      "seconds": 5.01
+      "seconds": 38.7
     },
     "tls_rules_index": {
-      "seconds": 10.16
+      "seconds": 20.46
     },
     "user": {
-      "seconds": 6.0
+      "seconds": 9.06
     },
     "wan_interface": {
-      "seconds": 19.64
+      "seconds": 29.85
     },
     "wan_network_policy": {
-      "seconds": 120.0,
-      "measurement_status": "estimated_unmeasured",
-      "estimate_note": "New suite retained when rebasing PR #212 onto main; conservative placeholder pending successful live timing."
+      "seconds": 6.37
     },
     "wan_network_section": {
-      "seconds": 5.09
+      "seconds": 8.01
     },
     "webhook": {
-      "seconds": 15.0,
-      "measurement_status": "estimated_unmeasured"
+      "seconds": 4.92
     },
     "wf_rule": {
-      "seconds": 5.1
+      "seconds": 8.3
     },
     "wf_rules_index": {
-      "seconds": 13.6
+      "seconds": 25.72
     },
     "wf_rules_index_with_rule_data": {
-      "seconds": 9.05
+      "seconds": 15.94
     },
     "wf_section": {
-      "seconds": 8.37
+      "seconds": 13.81
     },
     "wifi_ssid": {
-      "seconds": 14.34
+      "seconds": 17.89
     },
     "wnw_rule": {
-      "seconds": 6.16
+      "seconds": 8.6
     },
     "wnw_rules_index": {
-      "seconds": 16.6
+      "seconds": 26.38
     }
   },
   "measurement_source": {
-    "kind": "local_partial",
-    "date": "2026-11-06",
-    "command": "make acctest-flaky",
-    "platform": "darwin/arm64",
-    "started_commit": "4cd48c8798d95704ee2a6998f5c9911ed67145c4",
-    "previous_baseline": {
-      "source_job_url": "https://github.com/catonetworks/terraform-provider-cato/actions/runs/42022493205/job/127228450392",
-      "source_commit": "c064c4c586af0075bebcca8f05a0282cbbd7059b"
-    },
-    "skipped_estimates": "Skipped-only packages retain the greater of their previous estimate and the median measured package duration. Skipped split tests retain the greater of their previous estimate and the median measured test duration.",
-    "followup_command": "go test -tags=acctest -count=1 -parallel=1 -p=1 -timeout=8m -run ^TestAccSocketBypassRule$ -json ./internal/acctests/socket_bypass_rule",
-    "followup_packages": [
-      "socket_bypass_rule"
-    ],
-    "profile": "Full local suite without TFACC_TEST_SKIP; failed tests are listed separately, including tests excluded by CI."
-  },
-  "failed_tests": {
-    "firewall_sub_policy": [
-      "TestAccLfSubPolicy"
-    ],
-    "if_rule": [
-      "TestAccInternetFw_IDName",
-      "TestAccInternetFw_Timeframe",
-      "TestAccInternetFw_Full"
-    ],
-    "socket_site": [
-      "TestAccSocketSite_Location"
-    ]
+    "kind": "github_actions",
+    "date": "2026-12-09",
+    "source_run_url": "https://github.com/catonetworks/terraform-provider-cato/actions/runs/48279153146",
+    "platform": "linux/amd64 (ubuntu-latest)",
+    "groups": 10,
+    "profile": "Complete passing CI run with two documented STA exceptions and six pre-existing optional skips.",
+    "duration_basis": "Final successful Go package elapsed time; split suites use top-level test durations combined across all groups. Runner setup, compilation, external cleanup, and retry backoff are excluded.",
+    "skipped_estimates": "Skipped-only packages retain the greater of their previous estimate and the median measured package duration. Skips in mixed packages are recorded separately; their coverage is not measured.",
+    "required_cases": 62
   },
   "skipped_tests": {
     "account": [
@@ -402,91 +334,20 @@
     "app_connector": [
       "TestAccAppConnector_BWAllocation"
     ],
-    "bgp_peer": [
-      "TestAccBgpPeer",
-      "TestAccBgpPeer_InvalidDefaultAction"
-    ],
-    "bulk_policy_families": [
-      "TestAccBulkPolicyFamilies_TerminalServer/terminal_server",
-      "TestAccBulkPolicyFamilies_SiteWebProxy/site_web_proxy",
-      "TestAccBulkPolicyFamilies_SDPStaticIPAllocation/sdp_static_ip_allocation",
-      "TestAccBulkPolicyFamilies_RemotePortForward/remote_port_fwd"
-    ],
     "cloud_interconnect_physical_connection": [
       "TestAccCloudInterconnectPhysicalConnection"
     ],
-    "dns_dhcp": [
-      "TestAccDNSDHCPDeletedParent",
-      "TestAccDNSDHCP"
+    "firewall_sub_policy": [
+      "TestAccLfSubPolicy"
     ],
-    "fqdn_container": [
-      "TestAccFQDNContainerURL"
-    ],
-    "ip_address_range_container": [
-      "TestAccIPAddressRangeContainerURL"
-    ],
-    "ipsec_site": [
-      "TestAccIpsecSite_Basic"
+    "if_rule": [
+      "TestAccInternetFw_IDName"
     ],
     "license": [
       "TestAccLicense"
     ],
-    "remote_port_forward_rule": [
-      "TestAccRemotePortFwdRule"
-    ],
-    "sdp_static_ip_allocation_rule": [
-      "TestAccSdpStaticIPAllocationRule"
-    ],
-    "secondary_aws_vsocket": [
-      "TestAccSecondaryAWSVSocket"
-    ],
-    "secondary_azure_vsocket": [
-      "TestAccSecondaryAzureVSocket"
-    ],
-    "site_web_proxy_section": [
-      "TestAccSiteWebProxySection"
-    ],
-    "terminal_server_rule": [
-      "TestAccTerminalServerRule"
-    ],
-    "terminal_server_section": [
-      "TestAccTerminalServerSection"
+    "socket_webui_password": [
+      "TestAccSocketWebUiPasswordRotation"
     ]
-  },
-  "local_followup": {
-    "date": "2026-11-06",
-    "source_commit": "486e8dc6411e875d5e757851fcbe0b23e206f2f4",
-    "working_tree_fixes": [
-      "BGP omitted password hydration",
-      "Terminal Server explicit empty set hydration",
-      "Socket Bypass nested import ID"
-    ],
-    "measured_packages": [
-      "bgp_peer",
-      "dns_dhcp",
-      "terminal_server_rule",
-      "terminal_server_section",
-      "site_web_proxy_section",
-      "ipsec_site",
-      "remote_port_forward_rule",
-      "sdp_static_ip_allocation_rule",
-      "secondary_aws_vsocket",
-      "secondary_azure_vsocket",
-      "fqdn_container",
-      "ip_address_range_container"
-    ],
-    "measured_bulk_tests": [
-      "TestAccBulkPolicyFamilies_AntiMalwareFileHash",
-      "TestAccBulkPolicyFamilies_ClientConnectivity",
-      "TestAccBulkPolicyFamilies_SplitTunnel",
-      "TestAccBulkPolicyFamilies_DynamicIPAllocation",
-      "TestAccBulkPolicyFamilies_TerminalServer",
-      "TestAccBulkPolicyFamilies_SocketBypass",
-      "TestAccBulkPolicyFamilies_SDPStaticIPAllocation",
-      "TestAccBulkPolicyFamilies_RemotePortForward"
-    ],
-    "blocked_bulk_tests": {
-      "TestAccBulkPolicyFamilies_SiteWebProxy": "backend rejects transportProtocol on addRule"
-    }
   }
 }

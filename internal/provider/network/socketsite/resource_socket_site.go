@@ -102,13 +102,38 @@ func (r *socketSiteResource) Create(ctx context.Context, req resource.CreateRequ
 		return
 	}
 
+	// Validate the config against the connection-type interface mapping BEFORE
+	// touching the API, so an invalid site is rejected up front instead of being
+	// created and then abandoned in a bad state.
+	r.validateSiteInterfaceConfig(ctx, &plan, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	// Create a socket site - API call
 	siteID := r.createBasicSocketSite(ctx, &plan, &diags)
 	if diags.HasError() {
 		resp.Diagnostics.Append(diags...)
 		return
 	}
-	r.configureCloudRouterAfterCreate(ctx, &plan, siteID, &diags)
+
+	// The site now exists in the tenant. Every post-create step below runs
+	// against a live object; if any of them fails we must remove that object
+	// before returning, otherwise a retry collides with "An item with the name
+	// '<name>' already exists". createComplete is flipped true only once state
+	// has been persisted (including the minimal-fallback path), suppressing the
+	// rollback.
+	createComplete := false
+	defer func() {
+		if createComplete || siteID == "" {
+			return
+		}
+		cleanupDiags := diag.Diagnostics{}
+		r.cleanupCreatedSocketSite(ctx, siteID, &cleanupDiags)
+		resp.Diagnostics.Append(cleanupDiags...)
+	}()
+
+	r.updateCloudRouter(ctx, &plan, siteID, &diags)
 	if diags.HasError() {
 		resp.Diagnostics.Append(diags...)
 		return
@@ -140,26 +165,9 @@ func (r *socketSiteResource) Create(ctx context.Context, req resource.CreateRequ
 		return
 	}
 
-	// hydrate the state with API data, retrying briefly for eventual consistency
-	var (
-		hydratedState SocketSite
-		siteExists    bool
-	)
-	for attempt := 0; attempt < socketCreateHydrationRetries; attempt++ {
-		attemptDiags := diag.Diagnostics{}
-		hydratedState, siteExists = r.hydrateSocketSiteState(ctx, &cfg, plan, siteID, &attemptDiags)
-		if attemptDiags.HasError() {
-			if attempt == socketCreateHydrationRetries-1 {
-				resp.Diagnostics.Append(attemptDiags...)
-				return
-			}
-			time.Sleep(2 * time.Second)
-			continue
-		}
-		if siteExists {
-			break
-		}
-		time.Sleep(2 * time.Second)
+	hydratedState, siteExists := r.hydrateCreatedSocketSite(ctx, &cfg, plan, siteID, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
 	}
 
 	// if the site is still not visible, keep minimal state to avoid losing created resource
@@ -168,6 +176,8 @@ func (r *socketSiteResource) Create(ctx context.Context, req resource.CreateRequ
 		tflog.Warn(ctx, "site not found after create; preserving minimal state until next refresh")
 		diags = resp.State.Set(ctx, &fallbackState)
 		resp.Diagnostics.Append(diags...)
+		// The site is intentionally retained (tracked by minimal state); do not roll back.
+		createComplete = true
 		return
 	}
 
@@ -179,6 +189,9 @@ func (r *socketSiteResource) Create(ctx context.Context, req resource.CreateRequ
 
 	// overriding state with socket site id
 	resp.State.SetAttribute(ctx, path.Empty().AtName("id"), siteID)
+
+	// State is persisted; the created site is now tracked by Terraform.
+	createComplete = true
 }
 
 // Read cato_socket_site resource
@@ -517,15 +530,6 @@ func (r *socketSiteResource) updateBasicSocketSite(ctx context.Context, plan *So
 	}
 }
 
-func (r *socketSiteResource) configureCloudRouterAfterCreate(ctx context.Context, plan *SocketSite, siteID string,
-	diags *diag.Diagnostics,
-) {
-	r.updateCloudRouter(ctx, plan, siteID, diags)
-	if diags.HasError() {
-		r.cleanupCreatedSocketSite(ctx, siteID, diags)
-	}
-}
-
 func (r *socketSiteResource) cleanupCreatedSocketSite(ctx context.Context, siteID string, diags *diag.Diagnostics) {
 	_, err := r.resourceAPI().SiteRemoveSite(ctx, siteID, r.client.AccountId)
 	if err != nil {
@@ -728,4 +732,26 @@ func (r *socketSiteResource) hydrateSocketSiteState(ctx context.Context, cfg *So
 	}
 
 	return newState, true
+}
+
+// hydrateCreatedSocketSite retries reads while the created site becomes visible.
+func (r *socketSiteResource) hydrateCreatedSocketSite(
+	ctx context.Context, cfg *SocketSite, plan SocketSite, siteID string, diags *diag.Diagnostics,
+) (SocketSite, bool) {
+	var state SocketSite
+	var exists bool
+	for attempt := 0; attempt < socketCreateHydrationRetries; attempt++ {
+		attemptDiags := diag.Diagnostics{}
+		state, exists = r.hydrateSocketSiteState(ctx, cfg, plan, siteID, &attemptDiags)
+		if attemptDiags.HasError() {
+			if attempt == socketCreateHydrationRetries-1 {
+				diags.Append(attemptDiags...)
+				return state, false
+			}
+		} else if exists {
+			return state, true
+		}
+		time.Sleep(2 * time.Second)
+	}
+	return state, exists
 }

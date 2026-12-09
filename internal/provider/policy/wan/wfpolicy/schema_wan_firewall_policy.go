@@ -7,6 +7,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 )
 
 func (r *wanFirewallPolicyResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
@@ -28,6 +30,7 @@ func (r *wanFirewallPolicyResource) Schema(_ context.Context, _ resource.SchemaR
 				Required:    true,
 			},
 			"published_time": schema.StringAttribute{
+				CustomType:  timetypes.FlexibleTimestampType{},
 				Description: "Last published time from audit",
 				Computed:    true,
 			},

@@ -77,14 +77,13 @@ func runBulkPolicyFamily(t *testing.T, prefix string) {
 			return `action="EXCLUDE", routing_priority="TUNNEL", coverage="ALL", platform=["WINDOWS"], destination={domain=["validation.invalid"]}`
 		}},
 		{"dynamic_ip_allocation", func(t *testing.T) string {
-			ranges := acc.GetGlobalIPRanges(t)
-			return fmt.Sprintf(`range={global_ip_range={id=%q}}`, ranges[0].ID)
+			return fmt.Sprintf(`range={global_ip_range={id=%q}}`, createPolicyIPRange(t))
 		}},
 		{"terminal_server", func(t *testing.T) string {
-			return fmt.Sprintf(`allowed_host_ip={id=%q}`, globalIPRangeID(t))
+			return fmt.Sprintf(`allowed_host_ip={id=%q}`, createPolicyIPRange(t))
 		}},
-		{"site_web_proxy", func(_ *testing.T) string {
-			return `fqdn="validation.invalid", port="8443", allowed_destination_protocol="HTTPS", should_associate_with_all_sites=false, authentication_config={method="NONE"}`
+		{"site_web_proxy", func(t *testing.T) string {
+			return fmt.Sprintf(`fqdn="validation.invalid", port="8443", allowed_destination_protocol="HTTPS", should_associate_with_all_sites=false, associated_site=[{id=%q}], authentication_config={method="NONE",kerberos_config={is_enabled=false}}`, acc.GetSites(t)[0].ID)
 		}},
 		{"socket_bypass", func(_ *testing.T) string {
 			// Omit unused site/service blocks: imports cannot distinguish an empty block from omission.
@@ -243,20 +242,33 @@ func readPublishedPolicy(ctx context.Context, t *testing.T, family string) (any,
 	return response, err
 }
 
-// Fixture discovery must never create or delete shared account objects.
-func globalIPRangeID(t *testing.T) string {
+// Own only this test's range; fixed account-wide fixtures can collide with
+// ranges left by interrupted runs or take ownership of unrelated objects.
+func createPolicyIPRange(t *testing.T) string {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	client := acc.GetClient(t)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	response, err := acc.GetClient(t).ObjectGlobalIPRangeList(ctx, acc.CatoAccountID, nil)
+	result, err := client.ObjectCreateGlobalIPRangeBulk(ctx, acc.CatoAccountID, []*cato_models.CreateGlobalIPRangeInput{{
+		Name: acc.GetRandName("bulk_policy_ip"), IPRange: acc.GetRandNetworkPrefix() + ".0/24",
+	}})
 	if err != nil {
-		t.Fatalf("list existing global IP ranges: %v", err)
+		t.Fatalf("create isolated IP range: %v", err)
 	}
-	items := response.GetObject().GetGlobalIPRangeList().GetItems()
-	if len(items) == 0 {
-		t.Skip("account needs an existing global IP range fixture")
+	ranges := result.GetObject().GetCreateGlobalIPRangeBulk().GetGlobalIPRange()
+	if len(ranges) != 1 || ranges[0].GetID() == "" {
+		t.Fatal("IP range creation returned no identity")
 	}
-	return items[0].GetID()
+	id := ranges[0].GetID()
+	t.Cleanup(func() {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cleanupCancel()
+		_, deleteErr := client.ObjectDeleteGlobalIPRangeBulk(cleanupCtx, acc.CatoAccountID, []*cato_models.GlobalIPRangeRefInput{{By: cato_models.ObjectRefByID, Input: id}})
+		if deleteErr != nil {
+			t.Errorf("delete isolated IP range %s: %v", id, deleteErr)
+		}
+	})
+	return id
 }
 
 // Some policy families require account entitlements or API-key permissions.

@@ -4,7 +4,7 @@ NAMESPACE=catonetworks
 PKG_NAME=cato
 BINARY=terraform-provider-${PKG_NAME}
 # Keep the local mirror slot overridable for development wrappers.
-VERSION?=2.0.1
+VERSION?=2.0.2
 
 # Mac Intel Chip
 # OS_ARCH=darwin_amd64

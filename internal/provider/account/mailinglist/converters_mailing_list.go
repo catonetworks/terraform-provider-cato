@@ -32,6 +32,10 @@ func buildCreate(ctx context.Context, plan resourceModel, diags *diag.Diagnostic
 	if len(address) == 0 && len(admins) == 0 {
 		diags.AddError("Empty mailing list", "At least one email address or administrator is required.")
 	}
+	// The createMailingList API rejects admin-by-name ("Cannot create mailing list
+	// with admin by name") even though AdminRefInput's type allows NAME; admins
+	// must be referenced by ID. Cross-tenant callers must resolve the target
+	// account's admin id first (names are returned for display only).
 	for _, admin := range admins {
 		if admin.By != m.ObjectRefByID {
 			diags.AddError("Unsupported administrator reference",

@@ -225,6 +225,11 @@ func prepareUpdateSocketSiteGeneralDetailsInput(
 		Timezone:    tfLocation.Timezone.ValueStringPointer(),
 	}
 
+	// Null on update means an omitted state after changing the country.
+	// The API treats an omitted field as "keep", so send an explicit clear.
+	if tfLocation.StateCode.IsNull() {
+		input.SiteLocation.StateCode = new(string)
+	}
 	return input
 }
 

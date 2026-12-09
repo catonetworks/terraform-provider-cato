@@ -25,6 +25,13 @@ var (
 	_ resource.ResourceWithModifyPlan = &privAccessRuleBulkResource{}
 
 	ErrConvertError = errors.New("failed convert terraform types to go")
+
+	// ErrPolicyDrift signals that the live private-access policy no longer matches
+	// the rule set recorded in this bulk resource's state (rules added or removed
+	// out-of-band, e.g. the policy was purged). Read retains state and reports
+	// the mismatch because Create cannot repair missing rules. It remains a
+	// genuine error mid-Create/Update, where it indicates the publish did not take.
+	ErrPolicyDrift = errors.New("private-access policy drifted from bulk state")
 )
 
 type privAccessRuleBulkResource struct {
@@ -300,7 +307,8 @@ func (r *privAccessRuleBulkResource) hydratePrivAccessRuleBulkState(
 	policy := result.GetPolicy().GetPrivateAccess().GetPolicy()
 	if len(policy.Rules) != len(stateRules) {
 		return nil, nil, nil, fmt.Errorf(
-			"rules returned by API (count=%d) do not match the PrivateAccessRuleBulkModel state (count=%d)",
+			"%w: rules returned by API (count=%d) do not match the PrivateAccessRuleBulkModel state (count=%d)",
+			ErrPolicyDrift,
 			len(policy.Rules),
 			len(stateRules),
 		)
@@ -308,7 +316,9 @@ func (r *privAccessRuleBulkResource) hydratePrivAccessRuleBulkState(
 	for _, polRule := range policy.Rules {
 		apiRule, tfRule, stateRule, ok := privateAccessRuleFromResponse(stateRules, polRule)
 		if !ok {
-			return nil, nil, nil, fmt.Errorf("rule '%s' from API is not found in the PrivateAccessRuleBulkModel state", apiRule.Name)
+			return nil, nil, nil, fmt.Errorf(
+				"%w: rule '%s' from API is not found in the PrivateAccessRuleBulkModel state", ErrPolicyDrift, apiRule.Name,
+			)
 		}
 		ruleObj := privateAccessRuleObjectFromModel(ctx, &diags, tfRule, stateRule)
 		if diags.HasError() {

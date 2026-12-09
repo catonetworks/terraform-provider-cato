@@ -20,8 +20,8 @@ func TestAccDynamicIPAllocationRule(t *testing.T) {
 	acc.SkipByEnv(t)
 	acc.RequireLive(t)
 	acc.CheckCMAVars(t)()
-	fixtureRange := createTestIPRange(t, "10.254.252.0/24")
-	anchorRange := createTestIPRange(t, "10.254.253.0/24")
+	fixtureRange := createTestIPRange(t, acc.GetRandNetworkPrefix()+".0/24")
+	anchorRange := createTestIPRange(t, acc.GetRandNetworkPrefix()+".0/24")
 	config := func(name, description string) string {
 		return acc.ProviderCfg() + strings.NewReplacer("${name}", name, "${description}", description, "${position}", func() string {
 			if description == "updated" {

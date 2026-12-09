@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.2 (unreleased)
+
+### Bug fixes
+- `IDNamePlanModifier` (used by all id/name reference objects, incl. `cato_application_control_rule` activity/field references): when both `id` and `name` are present in the (effective) config, prefer `id` and derive `name` instead of hard-failing with "only one of 'name' or 'id' can be specified". A fully-hydrated reference legitimately reaches the modifier from a state-sourced value (e.g. surfaced via `lifecycle { ignore_changes }`) or a passthrough config; the previous hard error blocked those cases. Behavior for the normal id-only / name-only paths is unchanged (state reuse on an id/name match is preserved, so unrelated replace-forcing references such as `cato_wifi_ssid.site` are not disturbed).
+
 ## 2.0.1 (2026-11-26)
 
 ### Deprecations

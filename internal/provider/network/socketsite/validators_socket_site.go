@@ -8,6 +8,7 @@ import (
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
@@ -71,6 +72,45 @@ func (r *socketSiteResource) validateCloudRouterInput(plan *SocketSite, diags *d
 			"`is_cloud_router` is supported only for GCP vSocket HA sites.",
 		)
 	}
+}
+
+// validateSiteInterfaceConfig rejects a create whose native-range interface
+// configuration is inconsistent with the connection type, BEFORE any site is
+// created via the API. The connection type determines the default socket
+// interface (InterfaceByConnType); a type with no known default cannot be
+// interface-provisioned, and a non-default interface_index is only allowed for
+// the X-series sockets. Running this up front prevents the provider from
+// creating a site that then fails interface configuration and is left orphaned
+// in the tenant (which later surfaces as "An item with the name '<name>'
+// already exists").
+func (r *socketSiteResource) validateSiteInterfaceConfig(ctx context.Context, plan *SocketSite, diags *diag.Diagnostics) {
+	if plan.ConnectionType.IsUnknown() || !utils.HasValue(plan.ConnectionType) {
+		return
+	}
+	connectionType := cato_models.SiteConnectionTypeEnum(plan.ConnectionType.ValueString())
+
+	if _, ok := InterfaceByConnType[connectionType]; !ok {
+		diags.AddAttributeError(
+			path.Root("connection_type"),
+			"Unsupported connection type",
+			fmt.Sprintf("no default socket interface is known for connection_type %q; refusing to create a site that "+
+				"cannot be interface-provisioned", connectionType),
+		)
+		return
+	}
+
+	if !utils.HasValue(plan.NativeRange) {
+		return
+	}
+	var nativeRange NativeRange
+	if utils.CheckErr(diags, plan.NativeRange.As(ctx, &nativeRange, basetypes.ObjectAsOptions{})) {
+		return
+	}
+
+	// Reuse the schema-level interface-index/connection-type rule as a hard
+	// create-time gate (the schema validator can be bypassed when the value is
+	// only known at apply).
+	_ = NativeRangeValidator{}.checkInterfaceIndex(diags, nativeRange, connectionType)
 }
 
 // Connection types where it is allowed to specify interface index
@@ -160,6 +200,21 @@ func (v NativeRangeValidator) checkInterfaceIndex(diags *diag.Diagnostics, nativ
 	defaultIfaceIndex := InterfaceByConnType[connectionType]
 	ifaceIndex := cato_models.SocketInterfaceIDEnum(nativeRange.InterfaceIndex.ValueString())
 	if ifaceIndex == defaultIfaceIndex {
+		return nil
+	}
+
+	// If we have an authoritative set of native-range interface indexes for this
+	// connection type, the configured index MUST be one of them. This rejects
+	// cross-model mistakes (e.g. INT_5 on a SOCKET_X1500) before any site is
+	// created, instead of failing later at exchangeSocketPorts.
+	if validIndexes, ok := NativeRangeInterfaceByConnType[connectionType]; ok {
+		if !slices.Contains(validIndexes, ifaceIndex) {
+			diags.AddError("Invalid Configuration",
+				fmt.Sprintf("interface_index %q is not valid for connection_type %s; valid native-range interface indexes are: %v",
+					ifaceIndex, connectionType, validIndexes),
+			)
+			return apperror.ErrConfig
+		}
 		return nil
 	}
 
@@ -279,4 +334,29 @@ func (v SocketInterfaceDestTypeValidator) Description(_ context.Context) string 
 }
 func (v SocketInterfaceDestTypeValidator) MarkdownDescription(ctx context.Context) string {
 	return v.Description(ctx)
+}
+
+// State codes are country-specific. Do not retain a previous country's computed
+// state code when the new country is configured without one.
+type countryStateModifier struct{}
+
+func (countryStateModifier) Description(context.Context) string {
+	return "Clear an omitted state code when the country changes."
+}
+func (m countryStateModifier) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+func (countryStateModifier) PlanModifyObject(ctx context.Context, req planmodifier.ObjectRequest, resp *planmodifier.ObjectResponse) {
+	if !utils.HasValue(req.ConfigValue) || !utils.HasValue(req.StateValue) || !utils.HasValue(req.PlanValue) {
+		return
+	}
+	configured := req.ConfigValue.Attributes()
+	prior := req.StateValue.Attributes()
+	country, ok := configured["country_code"].(types.String)
+	if !ok || !utils.HasValue(country) || country.Equal(prior["country_code"]) || !configured["state_code"].IsNull() {
+		return
+	}
+	attrs := req.PlanValue.Attributes()
+	attrs["state_code"] = types.StringNull()
+	resp.PlanValue = types.ObjectValueMust(req.PlanValue.AttributeTypes(ctx), attrs)
 }

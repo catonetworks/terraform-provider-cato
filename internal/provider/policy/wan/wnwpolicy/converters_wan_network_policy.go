@@ -4,6 +4,8 @@ import (
 	cato_go_sdk "github.com/catonetworks/cato-go-sdk"
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
 	types "github.com/hashicorp/terraform-plugin-framework/types"
+
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 )
 
 // convertUpdatePolicyValues converts between the Terraform model and SDK values.
@@ -33,7 +35,7 @@ func convertReadStateValues2(
 ) {
 	out.Enabled = types.BoolValue(pol.Enabled)
 	if pol.GetAudit() != nil {
-		out.PublishedTime = types.StringValue(pol.GetAudit().GetPublishedTime())
+		out.PublishedTime = timetypes.NewValue(pol.GetAudit().GetPublishedTime())
 		out.PublishedBy = types.StringValue(pol.GetAudit().GetPublishedBy())
 	}
 	if pol.GetRevision() != nil {

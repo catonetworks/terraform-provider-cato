@@ -14,6 +14,7 @@ import (
 
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/mocks"
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/catoclient"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 )
 
 func TestPolicyReadMetadataAndClearMissingDraft(t *testing.T) {
@@ -35,7 +36,7 @@ func TestPolicyReadMetadataAndClearMissingDraft(t *testing.T) {
 		require.False(t, resp.State.Get(ctx, &actual).HasError())
 		if i == 0 {
 			require.Equal(t, types.StringValue("admin"), actual.PublishedBy)
-			require.Equal(t, types.StringValue("2026-11-03T10:00:00Z"), actual.PublishedTime)
+			require.Equal(t, timetypes.NewValue("2026-11-03T10:00:00Z"), actual.PublishedTime)
 			require.Equal(t, types.StringValue("draft-1"), actual.RevisionID)
 			require.Equal(t, types.StringValue("Draft"), actual.RevisionName)
 		} else {
