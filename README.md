@@ -189,18 +189,18 @@ references). IDs and keys must be unique. Each job selects one record and uses i
 fixture references; the old shared `TFACC_TEST_VARS` variable is not used in CI.
 Keep this file and Terraform fixture state outside the checkout.
 
-Timings were refreshed from a local `make acctest-flaky` run on 6 November 2026.
-The timing inventory records the measured commit, platform, failed packages, and
-skipped tests. Failed unsplit packages retain the previous CI estimate. Skipped-only
-packages and skipped or failed split tests use explicit conservative estimates
-rather than short skip or failure durations.
+Timings were refreshed from the complete passing [9 December 2026 CI run](https://github.com/catonetworks/terraform-provider-cato/actions/runs/48279153146)
+on Linux/amd64. The inventory records its exact commit and skipped cases.
+Skipped-only packages keep conservative estimates; skips within measured
+packages are recorded separately and do not count as executed coverage.
 
 The planner uses longest-duration-first assignment with a three-second allowance
 per package invocation. It splits `socket_site` and the independent
 `bulk_policy_families` tests by top-level test so each can run across multiple
-accounts. Group estimates exclude cleanup, compilation, setup, and retries;
-account features and previously skipped coverage can change actual durations.
-Current estimates are about 131–137 seconds per group (a 4.1% spread).
+accounts. Group estimates exclude runner setup, compilation, external cleanup,
+and retries. Using the same refreshed timing weights, the old assignment ranged
+from 103–356 seconds per group; the rebalanced assignment estimates 244–252
+seconds (a 3.1% spread). These are workload estimates, not CI job wall times.
 
 ```sh
 python3 test_data/acctest_groups.py summary
