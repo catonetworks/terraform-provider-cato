@@ -122,7 +122,7 @@ acctest-flaky: ## Run acceptance tests - retry on error (real API calls) [ t=<te
 	test_data/flaky_acctest.sh $$enable_coverage $(if $(group),--group "$(group)") $(t)
 
 lint:  ## Run the linters configured in .golangci.yml locally
-	@go tool golangci-lint run --build-tags acctest  ./internal/... -v --timeout=10m
+	@CGO_ENABLED=0 go tool golangci-lint run --build-tags acctest ./internal/... -v --timeout=10m
 
 vul: ## Vulnerability check
 	@go tool govulncheck ./...
