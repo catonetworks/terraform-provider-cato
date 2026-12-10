@@ -3,12 +3,12 @@
 page_title: "cato_group_members Resource - terraform-provider-cato"
 subcategory: ""
 description: |-
-  The cato_group_members resource contains the configuration parameters necessary to manage a group. Groups can contain various member types including sites, hosts, network ranges, and more. Documentation for the underlying API used in this resource can be found at mutation.groups.createGroup() https://api.catonetworks.com/documentation/#mutation-groups.createGroup.
+  The cato_group_members resource adds and removes members on an existing Advanced Group. Groups can contain various member types including sites, hosts, network ranges, and more. Documentation for the underlying API used in this resource can be found at mutation.groups.updateGroup() https://api.catonetworks.com/documentation/#mutation-groups.updateGroup.
 ---
 
 # cato_group_members (Resource)
 
-The `cato_group_members` resource contains the configuration parameters necessary to manage a group. Groups can contain various member types including sites, hosts, network ranges, and more. Documentation for the underlying API used in this resource can be found at [mutation.groups.createGroup()](https://api.catonetworks.com/documentation/#mutation-groups.createGroup).
+The `cato_group_members` resource adds and removes members on an existing Advanced Group. Groups can contain various member types including sites, hosts, network ranges, and more. Documentation for the underlying API used in this resource can be found at [mutation.groups.updateGroup()](https://api.catonetworks.com/documentation/#mutation-groups.updateGroup).
 
 ## Example Usage
 
@@ -17,32 +17,39 @@ The `cato_group_members` resource contains the configuration parameters necessar
 resource "cato_group_members" "members" {
   group_name = "kitchen sink group"
 
-  # Members can be referenced by ID or NAME
+  # Domains and FQDNs use their literal value as the name.
   members = [
     {
-      id = "12345"
+      id   = "12345"
       type = "FLOATING_SUBNET"
     },
     {
-      id = "12345"
+      id   = "12345"
       type = "GLOBAL_IP_RANGE"
     },
     {
-      id = "12345"
+      id   = "12345"
       type = "HOST"
     },
     {
-      id = "12345"
+      id   = "12345"
       type = "NETWORK_INTERFACE"
     },
     {
-      id = "12345"
+      id   = "12345"
       type = "SITE"
     },
     {
-      id = "AbCdE12345="
+      id   = "AbCdE12345="
       type = "SITE_NETWORK_SUBNET"
     },
+    # Optional content members for accounts with Advanced Group content enabled.
+    # { type = "DOMAIN", name = "example.com" },
+    # { type = "FQDN", name = "api.example.com" },
+    # { type = "APPLICATION", id = "zoom" },
+    # { type = "APPLICATION_CATEGORY", id = "business_systems" },
+    # { type = "CUSTOM_APPLICATION", id = "custom-application-id" },
+    # { type = "SERVICE", id = "ftp" },
   ]
 }
 ```
@@ -53,7 +60,7 @@ resource "cato_group_members" "members" {
 ### Required
 
 - `group_name` (String) Group Name
-- `members` (Attributes Set) List of group members. Each member has 'name', 'id', and 'type' fields. You can specify either 'name' or 'id' when creating/updating; both will be populated in state. At least one member is required. (see [below for nested schema](#nestedatt--members))
+- `members` (Attributes Set) List of group members. Each member has 'name', 'id', and 'type' fields. Use 'name' for DOMAIN and FQDN members. Other member types accept 'name' or 'id'. The API populates both fields in state. Content member types require account support. At least one member is required. (see [below for nested schema](#nestedatt--members))
 
 ### Read-Only
 
@@ -64,7 +71,7 @@ resource "cato_group_members" "members" {
 
 Required:
 
-- `type` (String) Member type: DEVICE, FLOATING_SUBNET, GLOBAL_IP_RANGE, HOST, NETWORK_INTERFACE, SITE, SITE_NETWORK_SUBNET, VLAN
+- `type` (String) Member type: APPLICATION, APPLICATION_CATEGORY, CUSTOM_APPLICATION, DEVICE, DOMAIN, FLOATING_SUBNET, FQDN, GLOBAL_IP_RANGE, HOST, NETWORK_INTERFACE, SERVICE, SITE, SITE_NETWORK_SUBNET, VLAN
 
 Optional:
 
