@@ -155,10 +155,10 @@ func (r *appConnectorResource) parsePopLocation(ctx context.Context, loc *appCon
 		Secondary:     types.ObjectNull(idname.RefAttrTypes),
 	}
 	if loc.Primary != nil {
-		tfLocation.Primary = idname.ParseIDName(ctx, *loc.Primary, diags)
+		tfLocation.Primary = idname.ParseIDName(ctx, loc.Primary, diags)
 	}
 	if loc.Secondary != nil {
-		tfLocation.Secondary = idname.ParseIDName(ctx, *loc.Secondary, diags)
+		tfLocation.Secondary = idname.ParseIDName(ctx, loc.Secondary, diags)
 	}
 
 	locObj, objDiags := types.ObjectValueFrom(ctx, pops.PreferredPopLocationModelTypes, tfLocation)
