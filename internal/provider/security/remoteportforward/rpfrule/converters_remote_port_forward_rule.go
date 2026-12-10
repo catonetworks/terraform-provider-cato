@@ -542,7 +542,7 @@ func parseRead(
 	model := RuleModel{}
 	model.Description = types.StringValue(value.Description)
 	model.Enabled = types.BoolValue(value.Enabled)
-	model.ExternalIP = idname.ParseIDName(ctx, value.ExternalIP, diags)
+	model.ExternalIP = idname.ParseIDName(ctx, &value.ExternalIP, diags)
 	model.ExternalPortRange = parseReadExternalPortRange(ctx, &value.ExternalPortRange, diags)
 	model.ForwardIcmp = types.BoolValue(value.ForwardICMP)
 	model.ID = types.StringValue(value.ID)
@@ -651,7 +651,7 @@ func parseReadSection(
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDName(ctx, value, diags)
 }
 
 type readTrack = cato.RemotePortFwdPolicy_Policy_RemotePortFwd_Policy_Rules_Rule_Tracking
@@ -695,7 +695,7 @@ func parseAdd(
 	model := RuleModel{}
 	model.Description = types.StringValue(value.Description)
 	model.Enabled = types.BoolValue(value.Enabled)
-	model.ExternalIP = idname.ParseIDName(ctx, value.ExternalIP, diags)
+	model.ExternalIP = idname.ParseIDName(ctx, &value.ExternalIP, diags)
 	model.ExternalPortRange = parseAddExternalPortRange(ctx, &value.ExternalPortRange, diags)
 	model.ForwardIcmp = types.BoolValue(value.ForwardICMP)
 	model.ID = types.StringValue(value.ID)
@@ -804,7 +804,7 @@ func parseAddSection(
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDName(ctx, value, diags)
 }
 
 type addTrack = cato.PolicyRemotePortFwdAddRule_Policy_RemotePortFwd_AddRule_Rule_Rule_Tracking
@@ -848,7 +848,7 @@ func parseUpdate(
 	model := RuleModel{}
 	model.Description = types.StringValue(value.Description)
 	model.Enabled = types.BoolValue(value.Enabled)
-	model.ExternalIP = idname.ParseIDName(ctx, value.ExternalIP, diags)
+	model.ExternalIP = idname.ParseIDName(ctx, &value.ExternalIP, diags)
 	model.ExternalPortRange = parseUpdateExternalPortRange(ctx, &value.ExternalPortRange, diags)
 	model.ForwardIcmp = types.BoolValue(value.ForwardICMP)
 	model.ID = types.StringValue(value.ID)
@@ -957,7 +957,7 @@ func parseUpdateSection(
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDName(ctx, value, diags)
 }
 
 type updateTrack = cato.PolicyRemotePortFwdUpdateRule_Policy_RemotePortFwd_UpdateRule_Rule_Rule_Tracking
@@ -1001,7 +1001,7 @@ func parseMove(
 	model := RuleModel{}
 	model.Description = types.StringValue(value.Description)
 	model.Enabled = types.BoolValue(value.Enabled)
-	model.ExternalIP = idname.ParseIDName(ctx, value.ExternalIP, diags)
+	model.ExternalIP = idname.ParseIDName(ctx, &value.ExternalIP, diags)
 	model.ExternalPortRange = parseMoveExternalPortRange(ctx, &value.ExternalPortRange, diags)
 	model.ForwardIcmp = types.BoolValue(value.ForwardICMP)
 	model.ID = types.StringValue(value.ID)
@@ -1110,7 +1110,7 @@ func parseMoveSection(
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDName(ctx, value, diags)
 }
 
 type moveTrack = cato.PolicyRemotePortFwdMoveRule_Policy_RemotePortFwd_MoveRule_Rule_Rule_Tracking

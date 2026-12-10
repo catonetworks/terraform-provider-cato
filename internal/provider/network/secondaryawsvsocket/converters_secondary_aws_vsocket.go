@@ -41,7 +41,7 @@ func identityState(p resourceModel, id string) resourceModel {
 func parseSocket(ctx context.Context, item *socketRecord, d *diag.Diagnostics) resourceModel {
 	p := resourceModel{
 		ID:           types.StringValue(item.GetID()),
-		Site:         idname.ParseIDName(ctx, *item.GetSite(), d),
+		Site:         idname.ParseIDName(ctx, item.GetSite(), d),
 		EniIPAddress: types.StringValue(item.GetIPAddress()),
 		EniIPSubnet:  types.StringValue(item.GetSubnet()),
 		RouteTableID: types.StringValue(item.GetRouteTableID()),

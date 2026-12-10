@@ -110,7 +110,7 @@ func parseRead(ctx context.Context, value *parseReadResponse, diags *diag.Diagno
 		return types.ObjectNull(ruleAttrTypes)
 	}
 	model := RuleModel{}
-	model.AllowedHostIP = idname.ParseIDName(ctx, value.AllowedHostIP, diags)
+	model.AllowedHostIP = idname.ParseIDName(ctx, &value.AllowedHostIP, diags)
 	model.Description = types.StringValue(value.Description)
 	model.Enabled = types.BoolValue(value.Enabled)
 	model.ExcludeTraffic = idname.ParseIDNameSet(ctx, value.ExcludeTraffic, diags)
@@ -133,7 +133,7 @@ func parseReadSection(ctx context.Context, value *parseReadSectionResponse, diag
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDName(ctx, value, diags)
 }
 
 type parseAddResponse = cato.PolicyTerminalServerAddRule_Policy_TerminalServer_AddRule_Rule_Rule
@@ -144,7 +144,7 @@ func parseAdd(ctx context.Context, value *parseAddResponse, diags *diag.Diagnost
 		return types.ObjectNull(ruleAttrTypes)
 	}
 	model := RuleModel{}
-	model.AllowedHostIP = idname.ParseIDName(ctx, value.AllowedHostIP, diags)
+	model.AllowedHostIP = idname.ParseIDName(ctx, &value.AllowedHostIP, diags)
 	model.Description = types.StringValue(value.Description)
 	model.Enabled = types.BoolValue(value.Enabled)
 	model.ExcludeTraffic = idname.ParseIDNameSet(ctx, value.ExcludeTraffic, diags)
@@ -167,7 +167,7 @@ func parseAddSection(ctx context.Context, value *parseAddSectionResponse, diags 
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDName(ctx, value, diags)
 }
 
 type parseUpdateResponse = cato.PolicyTerminalServerUpdateRule_Policy_TerminalServer_UpdateRule_Rule_Rule
@@ -178,7 +178,7 @@ func parseUpdate(ctx context.Context, value *parseUpdateResponse, diags *diag.Di
 		return types.ObjectNull(ruleAttrTypes)
 	}
 	model := RuleModel{}
-	model.AllowedHostIP = idname.ParseIDName(ctx, value.AllowedHostIP, diags)
+	model.AllowedHostIP = idname.ParseIDName(ctx, &value.AllowedHostIP, diags)
 	model.Description = types.StringValue(value.Description)
 	model.Enabled = types.BoolValue(value.Enabled)
 	model.ExcludeTraffic = idname.ParseIDNameSet(ctx, value.ExcludeTraffic, diags)
@@ -201,7 +201,7 @@ func parseUpdateSection(ctx context.Context, value *parseUpdateSectionResponse, 
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDName(ctx, value, diags)
 }
 
 type parseMoveResponse = cato.PolicyTerminalServerMoveRule_Policy_TerminalServer_MoveRule_Rule_Rule
@@ -212,7 +212,7 @@ func parseMove(ctx context.Context, value *parseMoveResponse, diags *diag.Diagno
 		return types.ObjectNull(ruleAttrTypes)
 	}
 	model := RuleModel{}
-	model.AllowedHostIP = idname.ParseIDName(ctx, value.AllowedHostIP, diags)
+	model.AllowedHostIP = idname.ParseIDName(ctx, &value.AllowedHostIP, diags)
 	model.Description = types.StringValue(value.Description)
 	model.Enabled = types.BoolValue(value.Enabled)
 	model.ExcludeTraffic = idname.ParseIDNameSet(ctx, value.ExcludeTraffic, diags)
@@ -235,5 +235,5 @@ func parseMoveSection(ctx context.Context, value *parseMoveSectionResponse, diag
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDName(ctx, value, diags)
 }

@@ -19,6 +19,10 @@ type idRefTypes interface {
 		Name string `json:"name" graphql:"name"`
 	}
 }
+type idRefI interface {
+	GetName() string
+	GetID() string
+}
 
 type idRefInputs interface {
 	~struct {
@@ -28,14 +32,17 @@ type idRefInputs interface {
 }
 
 // ParseIDName parses the ID reference object for the given type T and returns a Terraform Object value
-func ParseIDName[T idRefTypes](ctx context.Context, ref T, diags *diag.Diagnostics) types.Object {
-	type idn struct {
+func ParseIDName(ctx context.Context, ref idRefI, diags *diag.Diagnostics) types.Object {
+	r := struct {
 		ID   string `json:"id" tfsdk:"id"`
 		Name string `json:"name" tfsdk:"name"`
+	}{
+		ID:   ref.GetID(),
+		Name: ref.GetName(),
 	}
 
 	// make IDNameRefModel Object
-	obj, valueDiag := types.ObjectValueFrom(ctx, RefAttrTypes, idn(ref))
+	obj, valueDiag := types.ObjectValueFrom(ctx, RefAttrTypes, r)
 	if utils.CheckErr(diags, valueDiag) {
 		return types.ObjectNull(RefAttrTypes)
 	}
