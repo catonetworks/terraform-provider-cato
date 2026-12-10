@@ -300,7 +300,7 @@ func parseReadSection(ctx context.Context, value *parseReadSectionResponse, diag
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDNameFields(ctx, value.ID, value.Name, diags)
 }
 
 type parseReadSourceResponse = cato.PolicyDynamicIpAllocationPolicy_Policy_DynamicIPAllocation_Policy_Rules_Rule_Source
@@ -375,7 +375,7 @@ func parseAddSection(ctx context.Context, value *parseAddSectionResponse, diags 
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDNameFields(ctx, value.ID, value.Name, diags)
 }
 
 type parseAddSourceResponse = cato.PolicyDynamicIpAllocationAddRule_Policy_DynamicIPAllocation_AddRule_Rule_Rule_Source
@@ -450,7 +450,7 @@ func parseUpdateSection(ctx context.Context, value *parseUpdateSectionResponse, 
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDNameFields(ctx, value.ID, value.Name, diags)
 }
 
 type parseUpdateSourceResponse = cato.PolicyDynamicIpAllocationUpdateRule_Policy_DynamicIPAllocation_UpdateRule_Rule_Rule_Source
@@ -525,7 +525,7 @@ func parseMoveSection(ctx context.Context, value *parseMoveSectionResponse, diag
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDNameFields(ctx, value.ID, value.Name, diags)
 }
 
 type parseMoveSourceResponse = cato.PolicyDynamicIpAllocationMoveRule_Policy_DynamicIPAllocation_MoveRule_Rule_Rule_Source
