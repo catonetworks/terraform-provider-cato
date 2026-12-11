@@ -651,7 +651,7 @@ func parseReadSection(
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDNameFields(ctx, value.ID, value.Name, diags)
 }
 
 type readTrack = cato.RemotePortFwdPolicy_Policy_RemotePortFwd_Policy_Rules_Rule_Tracking
@@ -804,7 +804,7 @@ func parseAddSection(
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDNameFields(ctx, value.ID, value.Name, diags)
 }
 
 type addTrack = cato.PolicyRemotePortFwdAddRule_Policy_RemotePortFwd_AddRule_Rule_Rule_Tracking
@@ -957,7 +957,7 @@ func parseUpdateSection(
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDNameFields(ctx, value.ID, value.Name, diags)
 }
 
 type updateTrack = cato.PolicyRemotePortFwdUpdateRule_Policy_RemotePortFwd_UpdateRule_Rule_Rule_Tracking
@@ -1110,7 +1110,7 @@ func parseMoveSection(
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDNameFields(ctx, value.ID, value.Name, diags)
 }
 
 type moveTrack = cato.PolicyRemotePortFwdMoveRule_Policy_RemotePortFwd_MoveRule_Rule_Rule_Tracking

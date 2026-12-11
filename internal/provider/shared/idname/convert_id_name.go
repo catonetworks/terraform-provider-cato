@@ -42,6 +42,15 @@ func ParseIDName[T idRefTypes](ctx context.Context, ref T, diags *diag.Diagnosti
 	return obj
 }
 
+// ParseIDNameFields projects a reference with additional metadata onto the Terraform ID/name object.
+func ParseIDNameFields(ctx context.Context, id, name string, diags *diag.Diagnostics) types.Object {
+	ref := struct {
+		ID   string `json:"id" graphql:"id"`
+		Name string `json:"name" graphql:"name"`
+	}{ID: id, Name: name}
+	return ParseIDName(ctx, ref, diags)
+}
+
 // ParseIDNameSet parses a set of ID reference objects for the given type T and returns a types.Set of Terraform Object values
 func ParseIDNameSet[T idRefTypes](ctx context.Context, items []*T, diags *diag.Diagnostics) types.Set {
 	type idn struct{ ID, Name string }
