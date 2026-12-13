@@ -334,7 +334,7 @@ func parseReadSection(ctx context.Context, value *parseReadSectionResponse, diag
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDName(ctx, value, diags)
 }
 
 type parseReadSourceResponse = cato.PolicyClientConnectivityPolicy_Policy_ClientConnectivity_Policy_Rules_Rule_Source
@@ -366,7 +366,7 @@ func parseReadSourceRange(ctx context.Context, value *parseReadSourceRangeRespon
 		return types.ObjectNull(ruleSourceRangeAttrTypes)
 	}
 	model := RuleSourceRangeModel{}
-	model.GlobalIPRange = idname.ParseIDName(ctx, value.GlobalIPRange, diags)
+	model.GlobalIPRange = idname.ParseIDName(ctx, &value.GlobalIPRange, diags)
 	result, d := types.ObjectValueFrom(ctx, ruleSourceRangeAttrTypes, model)
 	diags.Append(d...)
 	return result
@@ -418,7 +418,7 @@ func parseAddSection(ctx context.Context, value *parseAddSectionResponse, diags 
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDName(ctx, value, diags)
 }
 
 type parseAddSourceResponse = cato.PolicyClientConnectivityAddRule_Policy_ClientConnectivity_AddRule_Rule_Rule_Source
@@ -450,7 +450,7 @@ func parseAddSourceRange(ctx context.Context, value *parseAddSourceRangeResponse
 		return types.ObjectNull(ruleSourceRangeAttrTypes)
 	}
 	model := RuleSourceRangeModel{}
-	model.GlobalIPRange = idname.ParseIDName(ctx, value.GlobalIPRange, diags)
+	model.GlobalIPRange = idname.ParseIDName(ctx, &value.GlobalIPRange, diags)
 	result, d := types.ObjectValueFrom(ctx, ruleSourceRangeAttrTypes, model)
 	diags.Append(d...)
 	return result
@@ -502,7 +502,7 @@ func parseUpdateSection(ctx context.Context, value *parseUpdateSectionResponse, 
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDName(ctx, value, diags)
 }
 
 type parseUpdateSourceResponse = cato.PolicyClientConnectivityUpdateRule_Policy_ClientConnectivity_UpdateRule_Rule_Rule_Source
@@ -534,7 +534,7 @@ func parseUpdateSourceRange(ctx context.Context, value *parseUpdateSourceRangeRe
 		return types.ObjectNull(ruleSourceRangeAttrTypes)
 	}
 	model := RuleSourceRangeModel{}
-	model.GlobalIPRange = idname.ParseIDName(ctx, value.GlobalIPRange, diags)
+	model.GlobalIPRange = idname.ParseIDName(ctx, &value.GlobalIPRange, diags)
 	result, d := types.ObjectValueFrom(ctx, ruleSourceRangeAttrTypes, model)
 	diags.Append(d...)
 	return result
@@ -586,7 +586,7 @@ func parseMoveSection(ctx context.Context, value *parseMoveSectionResponse, diag
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDName(ctx, value, diags)
 }
 
 type parseMoveSourceResponse = cato.PolicyClientConnectivityMoveRule_Policy_ClientConnectivity_MoveRule_Rule_Rule_Source
@@ -618,7 +618,7 @@ func parseMoveSourceRange(ctx context.Context, value *parseMoveSourceRangeRespon
 		return types.ObjectNull(ruleSourceRangeAttrTypes)
 	}
 	model := RuleSourceRangeModel{}
-	model.GlobalIPRange = idname.ParseIDName(ctx, value.GlobalIPRange, diags)
+	model.GlobalIPRange = idname.ParseIDName(ctx, &value.GlobalIPRange, diags)
 	result, d := types.ObjectValueFrom(ctx, ruleSourceRangeAttrTypes, model)
 	diags.Append(d...)
 	return result

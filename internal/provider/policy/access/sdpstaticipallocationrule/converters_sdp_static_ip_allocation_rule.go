@@ -179,7 +179,7 @@ func parseReadSection(ctx context.Context, value *parseReadSectionResponse, diag
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDName(ctx, value, diags)
 }
 
 type parseReadSourceResponse = cato.PolicySdpStaticIpAllocationPolicy_Policy_SdpStaticIPAllocation_Policy_Rules_Rule_Source
@@ -194,7 +194,7 @@ func parseReadSource(ctx context.Context, value *parseReadSourceResponse, diags 
 		diags.AddError("Invalid API response", "Missing reference rule.source.user")
 		return types.ObjectNull(ruleSourceAttrTypes)
 	}
-	model.User = idname.ParseIDName(ctx, *value.User, diags)
+	model.User = idname.ParseIDName(ctx, value.User, diags)
 	result, d := types.ObjectValueFrom(ctx, ruleSourceAttrTypes, model)
 	diags.Append(d...)
 	return result
@@ -228,7 +228,7 @@ func parseAddSection(ctx context.Context, value *parseAddSectionResponse, diags 
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDName(ctx, value, diags)
 }
 
 type parseAddSourceResponse = cato.PolicySdpStaticIpAllocationAddRule_Policy_SdpStaticIPAllocation_AddRule_Rule_Rule_Source
@@ -243,7 +243,7 @@ func parseAddSource(ctx context.Context, value *parseAddSourceResponse, diags *d
 		diags.AddError("Invalid API response", "Missing reference rule.source.user")
 		return types.ObjectNull(ruleSourceAttrTypes)
 	}
-	model.User = idname.ParseIDName(ctx, *value.User, diags)
+	model.User = idname.ParseIDName(ctx, value.User, diags)
 	result, d := types.ObjectValueFrom(ctx, ruleSourceAttrTypes, model)
 	diags.Append(d...)
 	return result
@@ -277,7 +277,7 @@ func parseUpdateSection(ctx context.Context, value *parseUpdateSectionResponse, 
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDName(ctx, value, diags)
 }
 
 type parseUpdateSourceResponse = cato.PolicySdpStaticIpAllocationUpdateRule_Policy_SdpStaticIPAllocation_UpdateRule_Rule_Rule_Source
@@ -292,7 +292,7 @@ func parseUpdateSource(ctx context.Context, value *parseUpdateSourceResponse, di
 		diags.AddError("Invalid API response", "Missing reference rule.source.user")
 		return types.ObjectNull(ruleSourceAttrTypes)
 	}
-	model.User = idname.ParseIDName(ctx, *value.User, diags)
+	model.User = idname.ParseIDName(ctx, value.User, diags)
 	result, d := types.ObjectValueFrom(ctx, ruleSourceAttrTypes, model)
 	diags.Append(d...)
 	return result
@@ -326,7 +326,7 @@ func parseMoveSection(ctx context.Context, value *parseMoveSectionResponse, diag
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDName(ctx, value, diags)
 }
 
 type parseMoveSourceResponse = cato.PolicySdpStaticIpAllocationMoveRule_Policy_SdpStaticIPAllocation_MoveRule_Rule_Rule_Source
@@ -341,7 +341,7 @@ func parseMoveSource(ctx context.Context, value *parseMoveSourceResponse, diags 
 		diags.AddError("Invalid API response", "Missing reference rule.source.user")
 		return types.ObjectNull(ruleSourceAttrTypes)
 	}
-	model.User = idname.ParseIDName(ctx, *value.User, diags)
+	model.User = idname.ParseIDName(ctx, value.User, diags)
 	result, d := types.ObjectValueFrom(ctx, ruleSourceAttrTypes, model)
 	diags.Append(d...)
 	return result

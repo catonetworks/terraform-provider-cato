@@ -1992,7 +1992,7 @@ func parseReadSection(
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDName(ctx, value, diags)
 }
 
 type readSvc = cato.PolicySocketBypassPolicy_Policy_SocketBypass_Policy_Rules_Rule_Service
@@ -2630,7 +2630,7 @@ func parseAddSection(
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDName(ctx, value, diags)
 }
 
 type addSvc = cato.PolicySocketBypassAddRule_Policy_SocketBypass_AddRule_Rule_Rule_Service
@@ -3208,7 +3208,7 @@ func parseUpdateSection(
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDName(ctx, value, diags)
 }
 
 type updateSvc = cato.PolicySocketBypassUpdateRule_Policy_SocketBypass_UpdateRule_Rule_Rule_Service
@@ -3786,7 +3786,7 @@ func parseMoveSection(
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDName(ctx, value, diags)
 }
 
 type moveSvc = cato.PolicySocketBypassMoveRule_Policy_SocketBypass_MoveRule_Rule_Rule_Service

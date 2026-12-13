@@ -522,7 +522,7 @@ func parseReadSection(ctx context.Context, value *parseReadSectionResponse, diag
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDName(ctx, value, diags)
 }
 
 type parseReadSourceResponse = cato.PolicySplitTunnelPolicy_Policy_SplitTunnel_Policy_Rules_Rule_Source
@@ -649,7 +649,7 @@ func parseAddSection(ctx context.Context, value *parseAddSectionResponse, diags 
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDName(ctx, value, diags)
 }
 
 type parseAddSourceResponse = cato.PolicySplitTunnelAddRule_Policy_SplitTunnel_AddRule_Rule_Rule_Source
@@ -776,7 +776,7 @@ func parseUpdateSection(ctx context.Context, value *parseUpdateSectionResponse, 
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDName(ctx, value, diags)
 }
 
 type parseUpdateSourceResponse = cato.PolicySplitTunnelUpdateRule_Policy_SplitTunnel_UpdateRule_Rule_Rule_Source
@@ -903,7 +903,7 @@ func parseMoveSection(ctx context.Context, value *parseMoveSectionResponse, diag
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDName(ctx, value, diags)
 }
 
 type parseMoveSourceResponse = cato.PolicySplitTunnelMoveRule_Policy_SplitTunnel_MoveRule_Rule_Rule_Source

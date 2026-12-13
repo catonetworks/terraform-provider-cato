@@ -85,8 +85,8 @@ func knownReference(value types.Object) types.Object {
 	return types.ObjectValueMust(idname.RefAttrTypes, attrs)
 }
 func parseConnection(ctx context.Context, item *connectionRecord, prior types.String, diags *diag.Diagnostics) resourceModel {
-	state := resourceModel{ID: types.StringValue(item.GetID()), Site: idname.ParseIDName(ctx, *item.GetSite(), diags),
-		PopLocation: idname.ParseIDName(ctx, *item.GetPopLocation(), diags),
+	state := resourceModel{ID: types.StringValue(item.GetID()), Site: idname.ParseIDName(ctx, item.GetSite(), diags),
+		PopLocation: idname.ParseIDName(ctx, item.GetPopLocation(), diags),
 		HARole:      types.StringValue(string(*item.GetHaRole())), EncapsulationMethod: types.StringValue(string(*item.GetEncapsulationMethod())),
 		ServiceProviderName: types.StringValue(item.GetServiceProviderName()), Subnet: types.StringValue(item.GetSubnet()),
 		PrivateCatoIP: types.StringValue(item.GetPrivateCatoIP()), PrivateSiteIP: types.StringValue(item.GetPrivateSiteIP()),

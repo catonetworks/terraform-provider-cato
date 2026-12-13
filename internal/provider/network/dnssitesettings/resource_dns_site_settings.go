@@ -87,7 +87,7 @@ func (r *siteSettingsResource) Read(ctx context.Context, req resource.ReadReques
 		nc.APIError(&resp.Diagnostics, "site reference", err)
 		return
 	}
-	state.Site = idname.ParseIDName(ctx, *site, &resp.Diagnostics)
+	state.Site = idname.ParseIDName(ctx, site, &resp.Diagnostics)
 	nc.ParseDNS(ctx, item, &state.PrimaryServer, &state.SecondaryServer, &state.Suffix, &resp.Diagnostics)
 	if !resp.Diagnostics.HasError() {
 		resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
@@ -152,6 +152,6 @@ func (r *siteSettingsResource) write(ctx context.Context, plan *SiteSettingsMode
 		return
 	}
 	plan.ID = types.StringValue(site.ID)
-	plan.Site = idname.ParseIDName(ctx, *site, diags)
+	plan.Site = idname.ParseIDName(ctx, site, diags)
 	nc.ParseDNS(ctx, items[0], &plan.PrimaryServer, &plan.SecondaryServer, &plan.Suffix, diags)
 }

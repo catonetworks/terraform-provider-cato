@@ -109,7 +109,7 @@ func parseSSID(ctx context.Context, item *ssidRecord, prior resourceModel, d *di
 		return prior
 	}
 	p := resourceModel{ID: types.StringValue(item.GetID()),
-		Site:                     idname.ParseIDName(ctx, *item.GetSite(), d),
+		Site:                     idname.ParseIDName(ctx, item.GetSite(), d),
 		NetworkInterfaceID:       types.StringValue(item.GetNetworkInterfaceID()),
 		Name:                     types.StringValue(item.GetName()),
 		Band:                     types.StringValue(string(*item.GetBand())),
