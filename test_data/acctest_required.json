@@ -1,0 +1,116 @@
+{
+  "always_on_policy": [
+    "TestAccAlwaysOnPolicy"
+  ],
+  "anti_malware_file_hash_policy": [
+    "TestAccAntiMalwareFileHashPolicy"
+  ],
+  "anti_malware_file_hash_rule": [
+    "TestAccAntiMalwareFileHashRule"
+  ],
+  "app_tenant_restriction_policy": [
+    "TestAccAppTenantRestrictionPolicy"
+  ],
+  "application_control_policy": [
+    "TestAccApplicationControlPolicy"
+  ],
+  "client_connectivity_policy": [
+    "TestAccClientConnectivityPolicy"
+  ],
+  "dynamic_ip_allocation_policy": [
+    "TestAccDynamicIpAllocationPolicy"
+  ],
+  "remote_port_forward_policy": [
+    "TestAccRemotePortForwardPolicy"
+  ],
+  "sdp_static_ip_allocation_policy": [
+    "TestAccSdpStaticIpAllocationPolicy"
+  ],
+  "site_web_proxy_policy": [
+    "TestAccSiteWebProxyPolicy"
+  ],
+  "socket_bypass_policy": [
+    "TestAccSocketBypassPolicy"
+  ],
+  "split_tunnel_policy": [
+    "TestAccSplitTunnelPolicy"
+  ],
+  "terminal_server_policy": [
+    "TestAccTerminalServerPolicy"
+  ],
+  "wan_network_policy": [
+    "TestAccWanNetworkPolicy"
+  ],
+  "bulk_policy_families": [
+    "TestAccBulkPolicyFamilies_AntiMalwareFileHash",
+    "TestAccBulkPolicyFamilies_ClientConnectivity",
+    "TestAccBulkPolicyFamilies_DynamicIPAllocation",
+    "TestAccBulkPolicyFamilies_RemotePortForward",
+    "TestAccBulkPolicyFamilies_SDPStaticIPAllocation",
+    "TestAccBulkPolicyFamilies_SiteWebProxy",
+    "TestAccBulkPolicyFamilies_SocketBypass",
+    "TestAccBulkPolicyFamilies_SplitTunnel",
+    "TestAccBulkPolicyFamilies_TerminalServer"
+  ],
+  "policy_toggles": [
+    "TestAccPolicyTogglesPreserveDraft"
+  ],
+  "private_app": [
+    "TestAccPrivateApp",
+    "TestAccPrivateApp_GroupedProtocolPorts"
+  ],
+  "private_access_policy": [
+    "TestAccPrivAccessPolicy",
+    "TestAccPrivAccessPolicyBulk"
+  ],
+  "network_range": [
+    "TestAccNetworkRange"
+  ],
+  "socket_site": [
+    "TestAccSocketSite_Basic",
+    "TestAccSocketSite_ConnType",
+    "TestAccSocketSite_DHCP",
+    "TestAccSocketSite_DhcpSettingsNull",
+    "TestAccSocketSite_Interface",
+    "TestAccSocketSite_InvalidNativeInterface",
+    "TestAccSocketSite_Location",
+    "TestAccSocketSite_LocationEmptyCity"
+  ],
+  "fqdn_container": [
+    "TestAccFQDNContainer",
+    "TestAccFQDNContainerURL"
+  ],
+  "ip_address_range_container": [
+    "TestAccIPAddressRangeContainer",
+    "TestAccIPAddressRangeContainerURL"
+  ],
+  "if_rules_index": [
+    "TestAccIfRulesIndex",
+    "TestAccIfRulesIndex_InvalidSectionStartAfterID",
+    "TestAccIfRulesIndex_ReorderTwoRules_VerifiesAPIOrder",
+    "TestAccIfRulesIndex_ReorderWithChildPolicy",
+    "TestAccIfRulesIndex_WithRuleData"
+  ],
+  "if_rule": [
+    "TestAccInternetFw_AppCategoriesDuplicateReferences",
+    "TestAccInternetFw_Application",
+    "TestAccInternetFw_Full",
+    "TestAccInternetFw_InvalidDestinationApplicationRef",
+    "TestAccInternetFw_ServiceEmptyKnownAfterRefresh",
+    "TestAccInternetFw_Simple",
+    "TestAccInternetFw_SourceCriteriaClearing",
+    "TestAccInternetFw_Timeframe",
+    "TestAccInternetFw_UserGroups_AddRuleDoesNotUpdateExisting",
+    "TestAccInternetFw_UserGroups_ChangeReference",
+    "TestAccInternetFw_UserID"
+  ],
+  "firewall_sub_policy": [
+    "TestAccIfSubPolicy",
+    "TestAccIfSubPolicyPosition",
+    "TestAccWfSubPolicy"
+  ],
+  "tls_rule": [
+    "TestAccTlsRule_Simple",
+    "TestAccTlsRule_SourceCriteriaClearing"
+  ]
+}

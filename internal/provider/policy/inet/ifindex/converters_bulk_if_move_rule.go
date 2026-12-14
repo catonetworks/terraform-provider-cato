@@ -23,11 +23,11 @@ func internetFirewallMoveRuleError(resp *cato_go_sdk.PolicyInternetFirewallMoveR
 		return callErr
 	}
 	if resp == nil || resp.GetPolicy() == nil || resp.GetPolicy().GetInternetFirewall() == nil {
-		return nil
+		return fmt.Errorf("internet firewall moveRule returned empty policy payload")
 	}
 	mr := resp.GetPolicy().GetInternetFirewall().GetMoveRule()
 	if mr == nil {
-		return nil
+		return fmt.Errorf("internet firewall moveRule returned empty move payload")
 	}
 	if errs := mr.GetErrors(); len(errs) > 0 {
 		var b strings.Builder

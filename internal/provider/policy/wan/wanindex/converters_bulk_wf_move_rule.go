@@ -72,11 +72,11 @@ func wanFirewallMoveRuleError(resp *cato_go_sdk.PolicyWanFirewallMoveRule, callE
 		return callErr
 	}
 	if resp == nil || resp.GetPolicy() == nil || resp.GetPolicy().GetWanFirewall() == nil {
-		return nil
+		return fmt.Errorf("WAN firewall moveRule returned empty policy payload")
 	}
 	mr := resp.GetPolicy().GetWanFirewall().GetMoveRule()
 	if mr == nil {
-		return nil
+		return fmt.Errorf("WAN firewall moveRule returned empty move payload")
 	}
 	if errs := mr.GetErrors(); len(errs) > 0 {
 		var b strings.Builder

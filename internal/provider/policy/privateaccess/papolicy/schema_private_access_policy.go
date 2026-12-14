@@ -3,11 +3,12 @@ package papolicy
 import (
 	"context"
 
-	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 )
 
 func (r *privAccessPolicyResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {

@@ -331,6 +331,9 @@ func (r *wanRulesIndexResource) moveWanRulesAndSections(
 			}
 
 			reorderIn, buildErr := policy.BuildPolicyReorderInput(sections, rules, nonRootPlanned)
+			if buildErr == nil {
+				buildErr = policy.ValidateSystemRulesOmitted(rules, rootPlanned)
+			}
 			if buildErr != nil {
 				diags = append(diags, diag.NewErrorDiagnostic(
 					"WAN firewall policy reorder",

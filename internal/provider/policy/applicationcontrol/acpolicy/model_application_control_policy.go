@@ -1,8 +1,9 @@
 package acpolicy
 
 import (
-	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 )
 
 // ApplicationControlPolicyModel holds account-level Application Control policy toggles.

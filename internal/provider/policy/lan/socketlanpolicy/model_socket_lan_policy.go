@@ -1,8 +1,9 @@
 package socketlanpolicy
 
 import (
-	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 )
 
 // PolicyModel holds account-level Socket LAN policy toggles.

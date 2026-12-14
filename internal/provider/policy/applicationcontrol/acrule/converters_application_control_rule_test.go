@@ -159,3 +159,34 @@ func TestAcStableRefName(t *testing.T) {
 		})
 	}
 }
+
+func TestTrackingRecipientsReachCreateAndUpdate(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	recipients := types.SetValueMust(idname.RefObjectType, []attr.Value{
+		types.ObjectValueMust(idname.RefAttrTypes, map[string]attr.Value{
+			"id": types.StringValue("recipient-1"), "name": types.StringNull(),
+		}),
+	})
+	tracking := types.ObjectValueMust(policyrule.TrackingAttrTypes, map[string]attr.Value{
+		"event": types.ObjectNull(policyrule.TrackingEventAttrTypes),
+		"alert": types.ObjectValueMust(policyrule.TrackingAlertAttrTypes, map[string]attr.Value{
+			"enabled": types.BoolValue(true), "frequency": types.StringValue("DAILY"),
+			"subscription_group": recipients, "webhook": recipients, "mailing_list": recipients,
+		}),
+	})
+	create, diags := acTrackingAdd(ctx, tracking, nil)
+	require.False(t, diags.HasError(), "%v", diags)
+	update, diags := acTrackingUpdate(ctx, tracking, nil)
+	require.False(t, diags.HasError(), "%v", diags)
+	for _, alert := range []any{create.Alert, update.Alert} {
+		raw, err := json.Marshal(alert)
+		require.NoError(t, err)
+		var fields map[string]any
+		require.NoError(t, json.Unmarshal(raw, &fields))
+		for _, field := range []string{"subscriptionGroup", "webhook", "mailingList"} {
+			require.NotEmpty(t, fields[field], field)
+			require.Contains(t, string(raw), "recipient-1")
+		}
+	}
+}

@@ -1,8 +1,9 @@
 package swppolicy
 
 import (
-	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 )
 
 // SiteWebProxyPolicyModel holds account-level Site Web Proxy policy toggles.

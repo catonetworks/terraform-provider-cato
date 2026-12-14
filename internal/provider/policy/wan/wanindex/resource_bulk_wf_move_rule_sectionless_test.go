@@ -91,3 +91,23 @@ func TestMoveWanRulesAndSections_sectionlessPolicyUsesPerRuleMoves(t *testing.T)
 	require.Equal(t, "", stateRule.SectionName.ValueString())
 	require.Equal(t, "w1", stateRule.ID.ValueString())
 }
+
+func TestMoveWanRulesAndSectionsRejectsSystemRootRule(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	api := mocks.NewWanFirewallBulkPolicyClient(t)
+	res := &wanRulesIndexResource{client: &catoclient.Service{AccountId: "account-123"}, wanBulk: api}
+	var sections cato_go_sdk.WanSectionsIndexPolicy
+	require.NoError(t, json.Unmarshal([]byte(`{"policy":{"wanFirewall":{"policy":{"sections":[]}}}}`), &sections))
+	var rules cato_go_sdk.WanRulesIndexPolicy
+	require.NoError(t, json.Unmarshal([]byte(`{"policy":{"wanFirewall":{"policy":{"rules":[{"rule":{"id":"system-1","name":"System rule","index":1,"enabled":true,"section":{"id":"","name":""}},"properties":["SYSTEM"]}]}}}}`), &rules))
+	api.EXPECT().PolicyWanFirewallSectionsIndex(mock.Anything, "account-123").Return(&sections, nil).Times(2)
+	api.EXPECT().PolicyWanFirewallRulesIndex(mock.Anything, "account-123").Return(&rules, nil).Once()
+	ruleData, diags := types.MapValueFrom(ctx, WanRuleIndexResourceObjectTypes, map[string]WanRulesRuleItemIndex{
+		"System rule": {RuleName: types.StringValue("System rule"), SectionName: types.StringValue(""), IndexInSection: types.Int64Value(1)},
+	})
+	require.False(t, diags.HasError(), "%v", diags)
+	_, _, outDiags, err := res.moveWanRulesAndSections(ctx, WanRulesIndex{RuleData: ruleData, SectionData: types.MapNull(WanSectionIndexResourceObjectTypes)})
+	require.ErrorContains(t, err, "system rule")
+	require.True(t, outDiags.HasError())
+}

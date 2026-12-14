@@ -179,21 +179,22 @@ func convertHydrateLanInterfaceStateValues6(
 // result after apply" error — the plan value was null, so storing a non-null
 // value fails Terraform's post-apply consistency check — and (b) create a
 // perpetual diff on subsequent plans. So only surface an API translated subnet
-// when the practitioner actually configured one, and never when it is empty or
-// identical to the real subnet (an identity NAT, which Cato treats as "no
-// translation").
-func resolveTranslatedSubnetState(apiTranslatedSubnet, subnet string, userConfigured bool) types.String {
+// when the practitioner actually configured one. Preserve explicit identity
+// translations as well, so known plan values remain consistent after apply.
+func resolveTranslatedSubnetState(apiTranslatedSubnet, _ string, userConfigured bool) types.String {
 	if !userConfigured {
 		return types.StringNull()
 	}
-	if apiTranslatedSubnet == "" || apiTranslatedSubnet == subnet {
+	if apiTranslatedSubnet == "" {
 		return types.StringNull()
 	}
 	return types.StringValue(apiTranslatedSubnet)
 }
 
 // convertHydrateLanInterfaceStateValues7 converts between the Terraform model and SDK values.
-func convertHydrateLanInterfaceStateValues7(state *LanInterface, v *cato_go_sdk.EntityLookup_EntityLookup_Items, userConfiguredTranslatedSubnet bool) {
+func convertHydrateLanInterfaceStateValues7(
+	state *LanInterface, v *cato_go_sdk.EntityLookup_EntityLookup_Items, userConfiguredTranslatedSubnet bool,
+) {
 	apiTranslatedSubnet := ""
 	if translatedSubnetVal, ok := v.HelperFields["translatedSubnet"]; ok {
 		apiTranslatedSubnet = cast.ToString(translatedSubnetVal)

@@ -133,7 +133,7 @@ func parseReadSection(ctx context.Context, value *parseReadSectionResponse, diag
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDNameFields(ctx, value.ID, value.Name, diags)
 }
 
 type parseAddResponse = cato.PolicyTerminalServerAddRule_Policy_TerminalServer_AddRule_Rule_Rule
@@ -167,7 +167,7 @@ func parseAddSection(ctx context.Context, value *parseAddSectionResponse, diags 
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDNameFields(ctx, value.ID, value.Name, diags)
 }
 
 type parseUpdateResponse = cato.PolicyTerminalServerUpdateRule_Policy_TerminalServer_UpdateRule_Rule_Rule
@@ -201,7 +201,7 @@ func parseUpdateSection(ctx context.Context, value *parseUpdateSectionResponse, 
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDNameFields(ctx, value.ID, value.Name, diags)
 }
 
 type parseMoveResponse = cato.PolicyTerminalServerMoveRule_Policy_TerminalServer_MoveRule_Rule_Rule
@@ -235,5 +235,5 @@ func parseMoveSection(ctx context.Context, value *parseMoveSectionResponse, diag
 		diags.AddError("Invalid API response", "Missing rule.section object.")
 		return types.ObjectNull(ruleSectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDNameFields(ctx, value.ID, value.Name, diags)
 }

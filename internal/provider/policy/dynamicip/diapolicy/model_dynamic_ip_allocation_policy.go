@@ -1,8 +1,9 @@
 package diapolicy
 
 import (
-	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/timetypes"
 )
 
 // DynamicIPAllocationPolicyModel holds account-level Dynamic IP Allocation policy toggles.

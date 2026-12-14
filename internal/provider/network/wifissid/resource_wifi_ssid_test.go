@@ -28,6 +28,7 @@ import (
 type backend struct {
 	rawOccupied, rawMalformed, paginate bool
 	failMessage                         string
+	defaultDHCPSubnet                   string
 	object                              map[string]any
 	fail, missing                       string
 	occupied, wrongID                   bool
@@ -108,6 +109,9 @@ func setup(t *testing.T, b *backend) *ssidResource {
 			in := v["createWifiSsidInput"].(map[string]any)
 			b.inputs = append(b.inputs, in)
 			b.object = remote()
+			if b.defaultDHCPSubnet != "" {
+				b.object["dhcp"] = map[string]any{"dhcpSubnet": b.defaultDHCPSubnet}
+			}
 			applyInput(b, in)
 			require.NotContains(t, in, "vlanId")
 			require.NotContains(t, in, "dhcpEnabled")
@@ -496,4 +500,20 @@ func TestUnsupportedEnterprise(t *testing.T) {
 	r.Create(context.Background(), resource.CreateRequest{Plan: planFor(t, p)}, &resp)
 	require.True(t, resp.Diagnostics.HasError())
 	require.Empty(t, b.calls)
+}
+
+func TestCreateWithOmittedDHCPAcceptsServerSubnet(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	b := &backend{defaultDHCPSubnet: "10.252.10.0/24"}
+	r := setup(t, b)
+	p := model()
+	p.Dhcp = types.ObjectUnknown(dhcpAttrTypes)
+	create := resource.CreateResponse{State: tfsdk.State{Schema: schemaFor(t)}}
+	r.Create(ctx, resource.CreateRequest{Plan: planFor(t, p)}, &create)
+	require.False(t, create.Diagnostics.HasError(), create.Diagnostics)
+	require.NotContains(t, b.inputs[0], "dhcp")
+	var state resourceModel
+	require.False(t, create.State.Get(ctx, &state).HasError())
+	require.Equal(t, "10.252.10.0/24", state.Dhcp.Attributes()["dhcp_subnet"].(types.String).ValueString())
 }

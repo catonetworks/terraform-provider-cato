@@ -149,13 +149,18 @@ func (r *privateAppResource) Update(ctx context.Context, req resource.UpdateRequ
 		return
 	}
 
+	var configuredProbing types.Object
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("private_app_probing"), &configuredProbing)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	input := cato_models.UpdatePrivateApplicationInput{
 		AllowICMPProtocol:  convert.KnownBoolPointer(plan.AllowIcmpProtocol),
 		Description:        convert.KnownStringPointer(plan.Description),
 		ID:                 id,
 		InternalAppAddress: convert.KnownStringPointer(plan.InternalAppAddress),
 		Name:               convert.KnownStringPointer(plan.Name),
-		PrivateAppProbing:  r.preparePrivateAppProbing(ctx, plan.PrivateAppProbing, &resp.Diagnostics),
+		PrivateAppProbing:  r.preparePrivateAppProbingUpdate(ctx, plan.PrivateAppProbing, configuredProbing, &resp.Diagnostics),
 		ProbingEnabled:     convert.KnownBoolPointer(plan.ProbingEnabled),
 		ProtocolPorts:      r.prepareProtocolPorts(ctx, plan.ProtocolPorts, &resp.Diagnostics),
 		Published:          convert.KnownBoolPointer(plan.Published),

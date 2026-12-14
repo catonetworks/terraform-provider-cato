@@ -21,8 +21,8 @@ func TestAccTerminalServerRule(t *testing.T) {
 	acc.RequireLive(t)
 	acc.RequirePolicyAccess(t, "terminalServer")
 	acc.CheckCMAVars(t)()
-	fixtureRange := createTestIPRange(t, "192.0.2.241")
-	anchorRange := createTestIPRange(t, "192.0.2.242")
+	fixtureRange := createTestIPRange(t, acc.GetRandIP())
+	anchorRange := createTestIPRange(t, acc.GetRandIP())
 	config := func(name, description string) string {
 		return acc.ProviderCfg() + strings.NewReplacer("${name}", name, "${description}", description, "${position}", func() string {
 			if description == "updated" {

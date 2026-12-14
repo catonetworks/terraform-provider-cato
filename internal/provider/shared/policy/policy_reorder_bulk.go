@@ -81,7 +81,8 @@ func ruleNameToIDGlobal(rules []BulkPolicyRuleRow) map[string]string {
 	return out
 }
 
-func validateSystemRulesOmitted(rules []BulkPolicyRuleRow, planned []BulkPlannedRuleIndex) error {
+// ValidateSystemRulesOmitted rejects attempts to move immutable system rules.
+func ValidateSystemRulesOmitted(rules []BulkPolicyRuleRow, planned []BulkPlannedRuleIndex) error {
 	systemRulesByName := make(map[string]BulkPolicyRuleRow)
 	for _, rule := range rules {
 		if rule.IsSystem {
@@ -253,7 +254,7 @@ func BuildPolicyReorderInput(
 	rules []BulkPolicyRuleRow,
 	planned []BulkPlannedRuleIndex,
 ) (cato_models.PolicyReorderInput, error) {
-	if err := validateSystemRulesOmitted(rules, planned); err != nil {
+	if err := ValidateSystemRulesOmitted(rules, planned); err != nil {
 		return cato_models.PolicyReorderInput{}, err
 	}
 

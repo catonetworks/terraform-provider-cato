@@ -287,7 +287,17 @@ func (c *sdkClient) SiteUpdateNetworkRange(
 	accountID string,
 	interceptors ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.SiteUpdateNetworkRange, error) {
-	return c.resource.client.Catov2.SiteUpdateNetworkRange(ctx, networkRangeID, updateNetworkRangeInput, accountID, interceptors...)
+	call := func() (*cato_go_sdk.SiteUpdateNetworkRange, error) {
+		return c.resource.client.Catov2.SiteUpdateNetworkRange(ctx, networkRangeID, updateNetworkRangeInput, accountID, interceptors...)
+	}
+	response, err := call()
+	if err != nil && updateNetworkRangeInput.TranslatedSubnet == nil && updateNetworkRangeInput.Subnet != nil &&
+		strings.Contains(err.Error(), "exact same subnet size") {
+		// Realign a stale API-assigned translation after resizing the native range.
+		updateNetworkRangeInput.TranslatedSubnet = updateNetworkRangeInput.Subnet
+		return call()
+	}
+	return response, err
 }
 
 func (c *sdkClient) SiteUpdateSiteGeneralDetails(

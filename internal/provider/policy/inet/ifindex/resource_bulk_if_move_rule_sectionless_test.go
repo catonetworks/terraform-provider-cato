@@ -92,3 +92,23 @@ func TestMoveIfwRulesAndSections_sectionlessPolicyUsesPerRuleMoves(t *testing.T)
 	require.Equal(t, "", stateRule.SectionName.ValueString())
 	require.Equal(t, "r1", stateRule.ID.ValueString())
 }
+
+func TestMoveIfwRulesAndSectionsRejectsSystemRootRule(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	api := mocks.NewInternetFirewallBulkPolicyClient(t)
+	res := &ifwRulesIndexResource{client: &catoclient.Service{AccountId: "account-123"}, apiClient: api}
+	var sections cato_go_sdk.IfwSectionsIndexPolicy
+	require.NoError(t, json.Unmarshal([]byte(`{"policy":{"internetFirewall":{"policy":{"sections":[]}}}}`), &sections))
+	var rules cato_go_sdk.IfwRulesIndexPolicy
+	require.NoError(t, json.Unmarshal([]byte(`{"policy":{"internetFirewall":{"policy":{"rules":[{"rule":{"id":"system-1","name":"System rule","index":1,"enabled":true,"section":{"id":"","name":""}},"properties":["SYSTEM"]}]}}}}`), &rules))
+	api.EXPECT().PolicyInternetFirewallSectionsIndex(mock.Anything, "account-123").Return(&sections, nil).Times(2)
+	api.EXPECT().PolicyInternetFirewallRulesIndex(mock.Anything, "account-123").Return(&rules, nil).Times(2)
+	ruleData, diags := types.MapValueFrom(ctx, IfwRuleIndexResourceObjectTypes, map[string]IfwRulesRuleItemIndex{
+		"System rule": {RuleName: types.StringValue("System rule"), SectionName: types.StringValue(""), IndexInSection: types.Int64Value(1)},
+	})
+	require.False(t, diags.HasError(), "%v", diags)
+	_, _, outDiags, err := res.moveIfwRulesAndSections(ctx, IfwRulesIndex{RuleData: ruleData, SectionData: types.MapNull(IfwSectionIndexResourceObjectTypes)})
+	require.ErrorContains(t, err, "system rule")
+	require.True(t, outDiags.HasError())
+}

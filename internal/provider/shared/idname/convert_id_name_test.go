@@ -16,6 +16,30 @@ func referenceValue(id, name types.String) types.Object {
 	return types.ObjectValueMust(RefAttrTypes, map[string]attr.Value{"id": id, "name": name})
 }
 
+func TestParseIDNameFieldsWithSectionOwnership(t *testing.T) {
+	t.Parallel()
+	for _, payload := range []string{
+		`{"id":"section-1","name":"Section"}`,
+		`{"id":"section-1","name":"Section","subPolicyId":null}`,
+		`{"id":"section-1","name":"Section","subPolicyId":"sub-1"}`,
+	} {
+		t.Run(payload, func(t *testing.T) {
+			t.Parallel()
+			var section struct {
+				ID          string  `json:"id"`
+				Name        string  `json:"name"`
+				SubPolicyID *string `json:"subPolicyId"`
+			}
+			require.NoError(t, json.Unmarshal([]byte(payload), &section))
+			var diags diag.Diagnostics
+			got := ParseIDNameFields(context.Background(), section.ID, section.Name, &diags)
+			require.False(t, diags.HasError(), "%v", diags)
+			want := referenceValue(types.StringValue("section-1"), types.StringValue("Section"))
+			require.True(t, got.Equal(want), "got %s, want %s", got, want)
+		})
+	}
+}
+
 func TestParseIDNameSet(t *testing.T) {
 	t.Parallel()
 	type reference struct {

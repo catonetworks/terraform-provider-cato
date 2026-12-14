@@ -9,7 +9,7 @@ import (
 )
 
 // makeProtocolPort builds a single protocol_ports object (ports only, no range).
-func makeProtocolPort(ctx context.Context, t *testing.T, proto string, ports []int64) types.Object {
+func makeProtocolPort(ctx context.Context, t *testing.T, ports []int64) types.Object {
 	t.Helper()
 
 	portSet := types.SetNull(types.Int64Type)
@@ -28,7 +28,7 @@ func makeProtocolPort(ctx context.Context, t *testing.T, proto string, ports []i
 	obj, d := types.ObjectValueFrom(ctx, ProtocolPortTypes, ProtocolPort{
 		PortRange: types.ObjectNull(PortRangeTypes),
 		Ports:     portSet,
-		Protocol:  types.StringValue(proto),
+		Protocol:  types.StringValue("TCP"),
 	})
 	if d.HasError() {
 		t.Fatalf("building protocol port object: %+v", d)
@@ -55,11 +55,11 @@ func TestReconcileProtocolPortsKeepsGroupedWhenEquivalent(t *testing.T) {
 	ctx := context.Background()
 
 	reference := makeProtocolPortsSet(ctx, t,
-		makeProtocolPort(ctx, t, "TCP", []int64{443, 8443}),
+		makeProtocolPort(ctx, t, []int64{443, 8443}),
 	)
 	apiFlattened := makeProtocolPortsSet(ctx, t,
-		makeProtocolPort(ctx, t, "TCP", []int64{443}),
-		makeProtocolPort(ctx, t, "TCP", []int64{8443}),
+		makeProtocolPort(ctx, t, []int64{443}),
+		makeProtocolPort(ctx, t, []int64{8443}),
 	)
 
 	var diags diag.Diagnostics
@@ -77,10 +77,10 @@ func TestReconcileProtocolPortsUsesAPIWhenDifferent(t *testing.T) {
 	ctx := context.Background()
 
 	reference := makeProtocolPortsSet(ctx, t,
-		makeProtocolPort(ctx, t, "TCP", []int64{443}),
+		makeProtocolPort(ctx, t, []int64{443}),
 	)
 	apiSet := makeProtocolPortsSet(ctx, t,
-		makeProtocolPort(ctx, t, "TCP", []int64{443, 8443}),
+		makeProtocolPort(ctx, t, []int64{443, 8443}),
 	)
 
 	var diags diag.Diagnostics
@@ -98,7 +98,7 @@ func TestReconcileProtocolPortsNilReferenceReturnsAPI(t *testing.T) {
 	ctx := context.Background()
 
 	apiSet := makeProtocolPortsSet(ctx, t,
-		makeProtocolPort(ctx, t, "TCP", []int64{443}),
+		makeProtocolPort(ctx, t, []int64{443}),
 	)
 	reference := types.SetNull(types.ObjectType{AttrTypes: ProtocolPortTypes})
 

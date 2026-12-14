@@ -107,12 +107,12 @@ func TestResolveTranslatedSubnetState(t *testing.T) {
 			userConfigured:      true,
 			wantValue:           "172.16.30.0/24",
 		},
-		// Identity NAT (translated == real) is "no translation" -> null even when configured.
-		"configured_identity_is_null": {
+		// An explicitly configured identity translation must survive apply.
+		"configured_identity_is_preserved": {
 			apiTranslatedSubnet: "10.30.30.0/24",
 			subnet:              "10.30.30.0/24",
 			userConfigured:      true,
-			wantNull:            true,
+			wantValue:           "10.30.30.0/24",
 		},
 		"configured_but_api_empty": {
 			apiTranslatedSubnet: "",

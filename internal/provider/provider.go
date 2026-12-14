@@ -580,7 +580,7 @@ func (p *catoProvider) Configure(ctx context.Context, req provider.ConfigureRequ
 	// controls when diagnostics are rendered relative to its own CLI output.
 	resp.Diagnostics.AddWarning(
 		fmt.Sprintf("Cato provider targeting account %q", accountID),
-		fmt.Sprintf("Informational: all Cato provider operations in this configuration will run against account %q. No action is required.", accountID),
+		fmt.Sprintf("Informational: provider operations target account %q. No action is required.", accountID),
 	)
 
 	// newer client:

@@ -203,33 +203,7 @@ func BuildSync(fileType types.String, syncData types.Object, d *diag.Diagnostics
 		return nil
 	}
 
-	// notifications is optional: the API's CreateContainerSyncDataNotificationInput
-	// defaults every destination list to [] and only requires the wrapper object, so
-	// an absent/null/unknown (Computed) notifications means "no sync-failure
-	// destinations" - a valid configuration. Any combination of the three types is
-	// allowed; there is no exactly-one requirement.
-	notify := &m.CreateContainerSyncDataNotificationInput{MailingList: []*m.SubscriptionMailingListRefInput{},
-		SubscriptionGroup: []*m.SubscriptionGroupRefInput{},
-		Webhook:           []*m.SubscriptionWebhookRefInput{}}
-	if !n.IsNull() && !n.IsUnknown() {
-		refs := n.Attributes()
-		ml, sg, wh := ReferenceSet(refs["mailing_list"], d), ReferenceSet(refs["subscription_group"], d), ReferenceSet(refs["webhook"], d)
-		for _, ref := range ml {
-			notify.MailingList = append(notify.MailingList,
-				&m.SubscriptionMailingListRefInput{By: ref.By,
-					Input: ref.Input})
-		}
-		for _, ref := range sg {
-			notify.SubscriptionGroup = append(notify.SubscriptionGroup,
-				&m.SubscriptionGroupRefInput{By: ref.By,
-					Input: ref.Input})
-		}
-		for _, ref := range wh {
-			notify.Webhook = append(notify.Webhook,
-				&m.SubscriptionWebhookRefInput{By: ref.By,
-					Input: ref.Input})
-		}
-	}
+	notify := buildSyncNotifications(n, d)
 	// The Cato API rejects a URL-synced container with no notification method
 	// ("At least one notification method must be provided"), so enforce it here at
 	// plan time rather than surfacing an opaque downstream error at apply.
@@ -329,4 +303,31 @@ func ParseSync(ctx context.Context,
 			"url":           types.StringValue(sync.URL)})
 	d.Append(diags...)
 	return fileType, object
+}
+
+// buildSyncNotifications converts all configured notification destination types.
+func buildSyncNotifications(n types.Object, d *diag.Diagnostics) *m.CreateContainerSyncDataNotificationInput {
+	notify := &m.CreateContainerSyncDataNotificationInput{MailingList: []*m.SubscriptionMailingListRefInput{},
+		SubscriptionGroup: []*m.SubscriptionGroupRefInput{},
+		Webhook:           []*m.SubscriptionWebhookRefInput{}}
+	if !n.IsNull() && !n.IsUnknown() {
+		refs := n.Attributes()
+		ml, sg, wh := ReferenceSet(refs["mailing_list"], d), ReferenceSet(refs["subscription_group"], d), ReferenceSet(refs["webhook"], d)
+		for _, ref := range ml {
+			notify.MailingList = append(notify.MailingList,
+				&m.SubscriptionMailingListRefInput{By: ref.By,
+					Input: ref.Input})
+		}
+		for _, ref := range sg {
+			notify.SubscriptionGroup = append(notify.SubscriptionGroup,
+				&m.SubscriptionGroupRefInput{By: ref.By,
+					Input: ref.Input})
+		}
+		for _, ref := range wh {
+			notify.Webhook = append(notify.Webhook,
+				&m.SubscriptionWebhookRefInput{By: ref.By,
+					Input: ref.Input})
+		}
+	}
+	return notify
 }
