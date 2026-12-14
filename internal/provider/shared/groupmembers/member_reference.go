@@ -24,12 +24,13 @@ func MemberTypeDescription() string {
 // the API has populated a generated ID in Terraform state.
 func MemberReference(member Member, diagnostics *diag.Diagnostics) *cato_models.GroupMemberRefTypedInput {
 	memberType := cato_models.GroupMemberRefType(member.Type.ValueString())
+	requiresName := memberType == cato_models.GroupMemberRefTypeDomain || memberType == cato_models.GroupMemberRefTypeFqdn
 	switch {
-	case memberType != cato_models.GroupMemberRefTypeDomain && memberType != cato_models.GroupMemberRefTypeFqdn && member.ID.ValueString() != "":
+	case !requiresName && member.ID.ValueString() != "":
 		return &cato_models.GroupMemberRefTypedInput{Type: memberType, By: cato_models.ObjectRefByID, Input: member.ID.ValueString()}
 	case member.Name.ValueString() != "":
 		return &cato_models.GroupMemberRefTypedInput{Type: memberType, By: cato_models.ObjectRefByName, Input: member.Name.ValueString()}
-	case memberType == cato_models.GroupMemberRefTypeDomain || memberType == cato_models.GroupMemberRefTypeFqdn:
+	case requiresName:
 		diagnostics.AddError("Invalid member configuration", "DOMAIN and FQDN members require a value in 'name'.")
 	default:
 		diagnostics.AddError("Invalid member configuration", "Each member must specify either 'id' or 'name'")
