@@ -64,6 +64,39 @@ func wanFirewallMoveSectionError(resp *cato_go_sdk.PolicyWanFirewallMoveSection,
 	return nil
 }
 
+// wanFirewallMoveRuleError normalizes a PolicyWanFirewallMoveRule response into
+// an error (nil on success), so the call can be wrapped in
+// policy.WithPolicyRevisionConflictRetry like the other mutations here.
+func wanFirewallMoveRuleError(resp *cato_go_sdk.PolicyWanFirewallMoveRule, callErr error) error {
+	if callErr != nil {
+		return callErr
+	}
+	if resp == nil || resp.GetPolicy() == nil || resp.GetPolicy().GetWanFirewall() == nil {
+		return nil
+	}
+	mr := resp.GetPolicy().GetWanFirewall().GetMoveRule()
+	if mr == nil {
+		return nil
+	}
+	if errs := mr.GetErrors(); len(errs) > 0 {
+		var b strings.Builder
+		for _, e := range errs {
+			if e == nil {
+				continue
+			}
+			if b.Len() > 0 {
+				b.WriteString("; ")
+			}
+			_, _ = fmt.Fprintf(&b, "%s: %s", utils.GqlOptionalStr(e.GetErrorCode()), utils.GqlOptionalStr(e.GetErrorMessage()))
+		}
+		return fmt.Errorf("WAN firewall moveRule errors: %s", b.String())
+	}
+	if st := mr.GetStatus(); st != nil && *st != cato_models.PolicyMutationStatusSuccess {
+		return fmt.Errorf("WAN firewall moveRule status %q", string(*st))
+	}
+	return nil
+}
+
 // convertMoveWanRulesAndSectionsValues converts between the Terraform model and SDK values.
 func convertMoveWanRulesAndSectionsValues(
 	ctx context.Context,

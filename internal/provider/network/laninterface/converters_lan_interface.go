@@ -170,18 +170,35 @@ func convertHydrateLanInterfaceStateValues6(
 	return resultSiteEntity, resultZeroInt64, resultThouInt64
 }
 
-// convertHydrateLanInterfaceStateValues7 converts between the Terraform model and SDK values.
-func convertHydrateLanInterfaceStateValues7(state *LanInterface, v *cato_go_sdk.EntityLookup_EntityLookup_Items) {
-	if translatedSubnetVal, ok := v.HelperFields["translatedSubnet"]; ok {
-		translatedSubnetStr := cast.ToString(translatedSubnetVal)
-		if translatedSubnetStr != "" && translatedSubnetStr != state.Subnet.ValueString() {
-			state.TranslatedSubnet = types.StringValue(translatedSubnetStr)
-		} else {
-			state.TranslatedSubnet = types.StringNull()
-		}
-	} else {
-		state.TranslatedSubnet = types.StringNull()
+// resolveTranslatedSubnetState decides the translated_subnet state value from the
+// API-reported siteRange translated subnet.
+//
+// The Cato API auto-assigns the site's native range as a VLAN-trunk interface's
+// translated subnet even when the practitioner configured none. Surfacing that
+// server-generated value would (a) produce a "Provider produced inconsistent
+// result after apply" error — the plan value was null, so storing a non-null
+// value fails Terraform's post-apply consistency check — and (b) create a
+// perpetual diff on subsequent plans. So only surface an API translated subnet
+// when the practitioner actually configured one, and never when it is empty or
+// identical to the real subnet (an identity NAT, which Cato treats as "no
+// translation").
+func resolveTranslatedSubnetState(apiTranslatedSubnet, subnet string, userConfigured bool) types.String {
+	if !userConfigured {
+		return types.StringNull()
 	}
+	if apiTranslatedSubnet == "" || apiTranslatedSubnet == subnet {
+		return types.StringNull()
+	}
+	return types.StringValue(apiTranslatedSubnet)
+}
+
+// convertHydrateLanInterfaceStateValues7 converts between the Terraform model and SDK values.
+func convertHydrateLanInterfaceStateValues7(state *LanInterface, v *cato_go_sdk.EntityLookup_EntityLookup_Items, userConfiguredTranslatedSubnet bool) {
+	apiTranslatedSubnet := ""
+	if translatedSubnetVal, ok := v.HelperFields["translatedSubnet"]; ok {
+		apiTranslatedSubnet = cast.ToString(translatedSubnetVal)
+	}
+	state.TranslatedSubnet = resolveTranslatedSubnetState(apiTranslatedSubnet, state.Subnet.ValueString(), userConfiguredTranslatedSubnet)
 
 	// Populate local_ip from gateway field in siteRange
 	// For LAN interfaces, localIp is the same as gateway

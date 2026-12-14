@@ -29,6 +29,12 @@ type WanFirewallBulkPolicyClient interface {
 		accountID string,
 		interceptors ...clientv2.RequestInterceptor,
 	) (*cato_go_sdk.PolicyWanFirewallMoveSection, error)
+	PolicyWanFirewallMoveRule(
+		ctx context.Context,
+		input cato_models.PolicyMoveRuleInput,
+		accountID string,
+		interceptors ...clientv2.RequestInterceptor,
+	) (*cato_go_sdk.PolicyWanFirewallMoveRule, error)
 	PolicyWanFirewallReorderPolicy(
 		ctx context.Context,
 		wanFirewallPolicyMutationInput *cato_models.WanFirewallPolicyMutationInput,
@@ -63,6 +69,12 @@ type ResourceClient interface {
 		accountID string,
 		interceptors ...clientv2.RequestInterceptor,
 	) (*cato_go_sdk.PolicyWanFirewallMoveSection, error)
+	PolicyWanFirewallMoveRule(
+		ctx context.Context,
+		input cato_models.PolicyMoveRuleInput,
+		accountID string,
+		interceptors ...clientv2.RequestInterceptor,
+	) (*cato_go_sdk.PolicyWanFirewallMoveRule, error)
 	PolicyWanFirewallPublishPolicyRevision(
 		ctx context.Context,
 		policyPublishRevisionInput *cato_models.PolicyPublishRevisionInput,
@@ -102,6 +114,15 @@ func (c *sdkClient) PolicyWanFirewallMoveSection(
 	interceptors ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.PolicyWanFirewallMoveSection, error) {
 	return c.resource.wanBulkPolicy().PolicyWanFirewallMoveSection(ctx, policyMoveSectionInput, accountID, interceptors...)
+}
+
+func (c *sdkClient) PolicyWanFirewallMoveRule(
+	ctx context.Context,
+	input cato_models.PolicyMoveRuleInput,
+	accountID string,
+	interceptors ...clientv2.RequestInterceptor,
+) (*cato_go_sdk.PolicyWanFirewallMoveRule, error) {
+	return c.resource.wanBulkPolicy().PolicyWanFirewallMoveRule(ctx, input, accountID, interceptors...)
 }
 
 func (c *sdkClient) PolicyWanFirewallPublishPolicyRevision(

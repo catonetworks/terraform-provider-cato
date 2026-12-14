@@ -227,7 +227,10 @@ func TestCRUDSecretRetentionAndDHCPReset(t *testing.T) {
 
 //nolint:gocyclo // Independent validation cases share a table and a no-API assertion.
 func TestValidationBeforeAPI(t *testing.T) {
-	for _, kind := range []string{"unknown_name", "bad_name", "unknown_band", "corporate", "unknown_bool", "unknown_site", "null_security", "unknown_security", "missing_psk", "bad_psk", "open_psk", "dhcp_enabled", "unknown_dhcp", "bad_subnet", "outside_ip", "bad_interface"} {
+	// NOTE: "unknown_dhcp" is intentionally absent: an unknown dhcp block means the
+	// Optional+Computed attribute was omitted in config, which is valid (a bridged,
+	// DHCP-less SSID) and must NOT produce a validation error.
+	for _, kind := range []string{"unknown_name", "bad_name", "unknown_band", "corporate", "unknown_bool", "unknown_site", "null_security", "unknown_security", "missing_psk", "bad_psk", "open_psk", "dhcp_enabled", "bad_subnet", "outside_ip", "bad_interface"} {
 		t.Run(kind, func(t *testing.T) {
 			p := model()
 			attrs := p.Security.Attributes()
@@ -250,8 +253,6 @@ func TestValidationBeforeAPI(t *testing.T) {
 				p.Security = types.ObjectUnknown(securityAttrTypes)
 			case "dhcp_enabled":
 				p.DhcpEnabled = types.BoolValue(true)
-			case "unknown_dhcp":
-				p.Dhcp = types.ObjectUnknown(dhcpAttrTypes)
 			case "bad_subnet":
 				p.Subnet = types.StringValue("10.252.10.1/24")
 			case "outside_ip":

@@ -42,6 +42,13 @@ type InternetFirewallBulkPolicyClient interface {
 		accountID string,
 		interceptors ...clientv2.RequestInterceptor,
 	) (*cato_go_sdk.PolicyInternetFirewallReorderPolicy, error)
+	PolicyInternetFirewallMoveRule(
+		ctx context.Context,
+		internetFirewallPolicyMutationInput *cato_models.InternetFirewallPolicyMutationInput,
+		policyMoveRuleInput cato_models.PolicyMoveRuleInput,
+		accountID string,
+		interceptors ...clientv2.RequestInterceptor,
+	) (*cato_go_sdk.PolicyInternetFirewallMoveRule, error)
 	PolicyInternetFirewallPublishPolicyRevision(
 		ctx context.Context,
 		internetFirewallPolicyMutationInput *cato_models.InternetFirewallPolicyMutationInput,
@@ -77,6 +84,13 @@ type ResourceClient interface {
 		accountID string,
 		interceptors ...clientv2.RequestInterceptor,
 	) (*cato_go_sdk.PolicyInternetFirewallMoveSection, error)
+	PolicyInternetFirewallMoveRule(
+		ctx context.Context,
+		internetFirewallPolicyMutationInput *cato_models.InternetFirewallPolicyMutationInput,
+		policyMoveRuleInput cato_models.PolicyMoveRuleInput,
+		accountID string,
+		interceptors ...clientv2.RequestInterceptor,
+	) (*cato_go_sdk.PolicyInternetFirewallMoveRule, error)
 	PolicyInternetFirewallPublishPolicyRevision(
 		ctx context.Context,
 		internetFirewallPolicyMutationInput *cato_models.InternetFirewallPolicyMutationInput,
@@ -137,6 +151,22 @@ func (c *sdkClient) PolicyInternetFirewallMoveSection(
 		ctx,
 		internetFirewallPolicyMutationInput,
 		policyMoveSectionInput,
+		accountID,
+		interceptors...,
+	)
+}
+
+func (c *sdkClient) PolicyInternetFirewallMoveRule(
+	ctx context.Context,
+	internetFirewallPolicyMutationInput *cato_models.InternetFirewallPolicyMutationInput,
+	policyMoveRuleInput cato_models.PolicyMoveRuleInput,
+	accountID string,
+	interceptors ...clientv2.RequestInterceptor,
+) (*cato_go_sdk.PolicyInternetFirewallMoveRule, error) {
+	return c.resource.ifwBulkPolicy().PolicyInternetFirewallMoveRule(
+		ctx,
+		internetFirewallPolicyMutationInput,
+		policyMoveRuleInput,
 		accountID,
 		interceptors...,
 	)

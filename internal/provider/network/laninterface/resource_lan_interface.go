@@ -4,6 +4,7 @@ import (
 	"context"
 	json "encoding/json"
 	"fmt"
+	"strings"
 
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
 	path "github.com/hashicorp/terraform-plugin-framework/path"
@@ -117,6 +118,28 @@ func (r *lanInterfaceResource) Create(ctx context.Context, req resource.CreateRe
 	tflog.Debug(ctx, "Create.SiteUpdateSocketInterface.response", map[string]interface{}{
 		"response": utils.InterfaceToJSONString(siteUpdateSocketInterfaceResponse),
 	})
+	// VLAN-trunk interfaces (a LAN interface whose subnet differs in size from the
+	// site's native range) are rejected by the API with "Real IP range and
+	// translated IP range must have the exact same subnet size" because the API
+	// auto-assigns the site native range as the interface's translated subnet.
+	// Retry once sending an identity translated subnet (== subnet, same size) to
+	// pre-empt that auto-assignment. Only triggers on that specific error and only
+	// when no translated subnet was supplied, so normal interfaces are unaffected.
+	if err != nil && input.Lan != nil && input.Lan.TranslatedSubnet == nil &&
+		strings.Contains(err.Error(), "exact same subnet size") {
+		identity := input.Lan.Subnet
+		input.Lan.TranslatedSubnet = &identity
+		tflog.Debug(ctx, "Create.SiteUpdateSocketInterface.retryIdentityTranslatedSubnet", map[string]interface{}{
+			"translated_subnet": identity,
+		})
+		siteUpdateSocketInterfaceResponse, err = r.resourceAPI().SiteUpdateSocketInterface(
+			ctx,
+			plan.SiteID.ValueString(),
+			cato_models.SocketInterfaceIDEnum(plan.InterfaceID.ValueString()),
+			input,
+			r.client.AccountId,
+		)
+	}
 	if err != nil {
 		var apiError struct {
 			NetworkErrors interface{} `json:"networkErrors"`
@@ -447,6 +470,15 @@ func (r *lanInterfaceResource) Delete(ctx context.Context, req resource.DeleteRe
 
 //nolint:gocyclo,funlen
 func (r *lanInterfaceResource) hydrateLanInterfaceState(ctx context.Context, state *LanInterface) (LanInterface, error) {
+	// Capture whether the practitioner actually configured a translated_subnet
+	// BEFORE any hydration overwrites it. The Cato API auto-assigns the site
+	// native range as a VLAN-trunk interface's translated subnet even when none
+	// was requested; we must not surface that server artifact (see
+	// resolveTranslatedSubnetState).
+	userConfiguredTranslatedSubnet := !state.TranslatedSubnet.IsNull() &&
+		!state.TranslatedSubnet.IsUnknown() &&
+		state.TranslatedSubnet.ValueString() != ""
+
 	// Standard interface lookup (for non-LAG members or after LAG master validation)
 	tflog.Debug(ctx, "hydrateLanInterfaceState()", map[string]interface{}{
 		"state":    utils.InterfaceToJSONString(state),
@@ -551,7 +583,7 @@ func (r *lanInterfaceResource) hydrateLanInterfaceState(ctx context.Context, sta
 
 				if curSubnet == state.Subnet.ValueString() {
 					// Populate translated_subnet from siteRange
-					convertHydrateLanInterfaceStateValues7(state, v)
+					convertHydrateLanInterfaceStateValues7(state, v, userConfiguredTranslatedSubnet)
 
 					break
 				}

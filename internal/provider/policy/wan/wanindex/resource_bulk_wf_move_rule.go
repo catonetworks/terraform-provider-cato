@@ -3,6 +3,7 @@ package wanindex
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sort"
 
 	cato_go_sdk "github.com/catonetworks/cato-go-sdk"
@@ -266,6 +267,11 @@ func (r *wanRulesIndexResource) moveWanRulesAndSections(
 			})
 		}
 
+		// Main-policy-root rules (section_name "") cannot be expressed in the
+		// sections-only reorderPolicy input; they are positioned individually
+		// with moveRule LAST_IN_POLICY after the section reorder.
+		rootPlanned, nonRootPlanned := policy.SplitPlannedRootRules(planned)
+
 		ruleNameIDMap := make(map[string]string)
 		ruleNameDescriptionMap := make(map[string]string)
 		ruleNameEnabledMap := make(map[string]bool)
@@ -324,13 +330,19 @@ func (r *wanRulesIndexResource) moveWanRulesAndSections(
 				})
 			}
 
-			reorderIn, buildErr := policy.BuildPolicyReorderInput(sections, rules, planned)
+			reorderIn, buildErr := policy.BuildPolicyReorderInput(sections, rules, nonRootPlanned)
 			if buildErr != nil {
 				diags = append(diags, diag.NewErrorDiagnostic(
 					"WAN firewall policy reorder",
 					buildErr.Error(),
 				))
 				return basetypes.MapValue{}, basetypes.MapValue{}, diags, buildErr
+			}
+
+			// A sectionless policy produces an empty sections list; reorderPolicy
+			// has nothing to do, and root rules are positioned individually below.
+			if len(reorderIn.Sections) == 0 {
+				break
 			}
 
 			tflog.Debug(ctx, "PolicyWanFirewallReorderPolicy request", map[string]interface{}{
@@ -372,6 +384,45 @@ func (r *wanRulesIndexResource) moveWanRulesAndSections(
 				reorderErr.Error(),
 			))
 			return basetypes.MapValue{}, basetypes.MapValue{}, diags, reorderErr
+		}
+
+		// Position main-policy-root rules (section_name "") one at a time:
+		// PolicyReorderInput is sections-only, so each root rule is moved to
+		// LAST_IN_POLICY (no Ref - referencing an empty section fails) in
+		// index_in_section order so they land in plan order.
+		for _, rootRule := range rootPlanned {
+			ruleID, ok := ruleNameIDMap[rootRule.RuleName]
+			if !ok {
+				moveErr := fmt.Errorf("planned root rule %q not found in current policy", rootRule.RuleName)
+				diags = append(diags, diag.NewErrorDiagnostic(
+					"WAN firewall policy reorder",
+					moveErr.Error(),
+				))
+				return basetypes.MapValue{}, basetypes.MapValue{}, diags, moveErr
+			}
+			position := cato_models.PolicyRulePositionEnumLastInPolicy
+			moveRuleInput := cato_models.PolicyMoveRuleInput{
+				ID: ruleID,
+				To: &cato_models.PolicyRulePositionInput{Position: &position},
+			}
+			var moveRuleAPIData *cato_go_sdk.PolicyWanFirewallMoveRule
+			moveErr := policy.WithPolicyRevisionConflictRetry(ctx, "PolicyWanFirewallMoveRule", func() error {
+				var callErr error
+				moveRuleAPIData, callErr = r.resourceAPI().PolicyWanFirewallMoveRule(
+					ctx, moveRuleInput, r.client.AccountId)
+				return wanFirewallMoveRuleError(moveRuleAPIData, callErr)
+			})
+			if moveErr != nil {
+				diags = append(diags, diag.NewErrorDiagnostic(
+					"Catov2 API PolicyWanFirewallMoveRule error",
+					moveErr.Error(),
+				))
+				return basetypes.MapValue{}, basetypes.MapValue{}, diags, moveErr
+			}
+			tflog.Debug(ctx, "Write.PolicyWanFirewallMoveRule.response", map[string]interface{}{
+				"ruleName": rootRule.RuleName,
+				"response": utils.InterfaceToJSONString(moveRuleAPIData),
+			})
 		}
 
 		// Build final state using API values for computed fields so they are always known post-apply.

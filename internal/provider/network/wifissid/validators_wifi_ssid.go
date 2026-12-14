@@ -80,11 +80,10 @@ func validateNetwork(p resourceModel, d *diag.Diagnostics) {
 	}
 }
 func validateDHCP(p resourceModel, d *diag.Diagnostics) {
-	if p.Dhcp.IsUnknown() {
-		d.AddError("Unknown DHCP settings", "DHCP settings must be known at apply time.")
-		return
-	}
-	if p.Dhcp.IsNull() {
+	// Unknown = the Optional+Computed dhcp attribute was omitted in config and
+	// the framework planned it as unknown (create). No DHCP input is sent for
+	// it (see buildCreate), so there is nothing to validate.
+	if p.Dhcp.IsNull() || p.Dhcp.IsUnknown() {
 		return
 	}
 	value := p.Dhcp.Attributes()["dhcp_subnet"].(types.String)

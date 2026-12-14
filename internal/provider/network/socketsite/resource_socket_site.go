@@ -411,6 +411,17 @@ func (r *socketSiteResource) updateNetworkRange(ctx context.Context, cfg, plan *
 
 	// Update native network range
 	_, err := r.resourceAPI().SiteUpdateNetworkRange(ctx, networkRangeID, *networkRangeInput, r.client.AccountId)
+	// The API retains/auto-assigns a translated subnet on the native range; when its
+	// size differs from the real subnet (e.g. after a subnet resize, or a stale
+	// translated left by a prior apply), the update is rejected with "Real IP range
+	// and translated IP range must have the exact same subnet size". Retry once
+	// sending an identity translated subnet (== subnet, same size) to realign it.
+	if err != nil && networkRangeInput.TranslatedSubnet == nil && networkRangeInput.Subnet != nil &&
+		strings.Contains(err.Error(), "exact same subnet size") {
+		identity := *networkRangeInput.Subnet
+		networkRangeInput.TranslatedSubnet = &identity
+		_, err = r.resourceAPI().SiteUpdateNetworkRange(ctx, networkRangeID, *networkRangeInput, r.client.AccountId)
+	}
 	if err != nil {
 		diags.AddError("Catov2 API SiteUpdateNetworkRange error", err.Error())
 	}
