@@ -7,6 +7,7 @@ import (
 
 	cato_go_sdk "github.com/catonetworks/cato-go-sdk"
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	path "github.com/hashicorp/terraform-plugin-framework/path"
 	resource "github.com/hashicorp/terraform-plugin-framework/resource"
 	types "github.com/hashicorp/terraform-plugin-framework/types"
@@ -14,6 +15,7 @@ import (
 
 	catoclient "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/catoclient"
 	sharedpolicy "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy/categorygroup"
 	utils "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/utils"
 )
 
@@ -76,8 +78,8 @@ func (r *WanFwRuleResource) Create(ctx context.Context, req resource.CreateReque
 		return
 	}
 
-	input, diags := HydrateWanRuleAPI(ctx, plan)
-	resp.Diagnostics.Append(diags...)
+	prior := types.Object{}
+	input, mapping := r.prepareMutation(ctx, plan, prior, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -136,7 +138,7 @@ func (r *WanFwRuleResource) Create(ctx context.Context, req resource.CreateReque
 		}
 		return
 	}
-	effectiveRuleID := createRuleResponse.GetPolicy().GetWanFirewall().GetAddRule().Rule.GetRule().ID
+	effectiveRuleID := createRuleResponse.GetPolicy().GetWanFirewall().GetAddRule().GetRule().GetRule().GetID()
 
 	// publishing new rule
 	tflog.Info(ctx, "publishing new rule")
@@ -150,47 +152,17 @@ func (r *WanFwRuleResource) Create(ctx context.Context, req resource.CreateReque
 		return
 	}
 
-	// Sleep to allow the rule to propagate with active_period, bug in create/read
-	// time.Sleep(30 * time.Second)
-
-	// Read rule and hydrate response to state. The mutation already succeeded
-	// and published at this point — retry transient backend failures instead of
-	// failing the operation, which would desync state from the live rule (a
-	// failed Create leaves the rule orphaned and the next apply collides with
-	// ruleNameAlreadyExists).
-	queryWanPolicy := &cato_models.WanFirewallPolicyInput{}
-	var body *cato_go_sdk.Policy
-	readErr := sharedpolicy.WithTransientReadRetry(ctx, "PolicyWanFirewall post-mutation read", func() error {
-		var callErr error
-		body, callErr = r.resourceAPI().PolicyWanFirewall(ctx, queryWanPolicy, r.client.AccountId)
-		return callErr
-	})
-	if readErr != nil {
-		resp.Diagnostics.AddError(
-			"Catov2 API PolicyWanFirewall error",
-			readErr.Error(),
-		)
+	currentRule := r.readAppliedRule(ctx, effectiveRuleID, &resp.Diagnostics)
+	if currentRule == nil {
 		return
 	}
 
-	ruleList := body.GetPolicy().WanFirewall.Policy.GetRules()
-	currentRule := &cato_go_sdk.Policy_Policy_WanFirewall_Policy_Rules_Rule{}
-	// Get current rule from response by ID
-	for _, ruleListItem := range ruleList {
-		if ruleListItem.GetRule().ID == effectiveRuleID {
-			currentRule = ruleListItem.GetRule()
-			resp.State.SetAttribute(
-				ctx,
-				path.Root("rule").AtName("id"),
-				ruleListItem.GetRule().ID)
-			break
-		}
-	}
-	tflog.Warn(ctx, "TFLOG_WARN_WAN_createRule.readResponse", map[string]interface{}{
-		"OUTPUT": utils.InterfaceToJSONString(currentRule),
-	})
 	// Hydrate ruleInput from api response
-	ruleInputRead, hydrateDiags := HydrateWanRuleState(ctx, plan, currentRule)
+	groups := r.readAppliedApplicationGroups(ctx, currentRule.ID, plan.Rule, prior, mapping, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	ruleInputRead, hydrateDiags := hydrateWanRuleState(ctx, plan, currentRule, mapping, groups, true)
 	resp.Diagnostics.Append(hydrateDiags...)
 	populateWanRuleID(currentRule, &ruleInputRead)
 	tflog.Info(ctx, "ruleInputRead - "+fmt.Sprintf("%v", ruleInputRead))
@@ -230,52 +202,27 @@ func (r *WanFwRuleResource) Read(ctx context.Context, req resource.ReadRequest, 
 		return
 	}
 
-	// retrieve rule ID
-	// Handle case where state might be incomplete (e.g., during import)
-	var ruleID string
-	if !state.Rule.IsNull() && !state.Rule.IsUnknown() {
-		rule := convertReadValues(ctx, state, &diags)
-		if diags.HasError() {
-			// If conversion fails, try to extract just the ID from the state
-			tflog.Debug(ctx, "Failed to convert full state to struct, attempting to extract ID only")
-			// Clear the diagnostics as we'll handle this differently
-			resp.Diagnostics = resp.Diagnostics[:0]
-
-			// Try to extract ID directly from the state
-			ruleAttrs := state.Rule.Attributes()
-			if idValue, ok := ruleAttrs["id"]; ok && !idValue.IsNull() {
-				ruleID = idValue.(types.String).ValueString()
-			} else {
-				resp.Diagnostics.AddError(
-					"Unable to extract rule ID from state",
-					"Could not find rule ID in state during import",
-				)
-				return
-			}
-		} else {
-			ruleID = rule.ID.ValueString()
-		}
-	} else {
-		resp.Diagnostics.AddError(
-			"Invalid state",
-			"Rule state is null or unknown",
-		)
+	id, _ := state.Rule.Attributes()["id"].(types.String)
+	ruleID := id.ValueString()
+	if ruleID == "" {
+		resp.Diagnostics.AddError("Invalid rule state", "The rule ID is missing from Terraform state.")
+		return
+	}
+	policy := body.GetPolicy().GetWanFirewall()
+	if policy == nil {
+		resp.Diagnostics.AddError("Cannot read WAN Firewall rule", "The API response did not contain the policy.")
 		return
 	}
 
-	ruleList := body.GetPolicy().WanFirewall.Policy.GetRules()
+	ruleList := policy.GetPolicy().GetRules()
 	ruleExist := false
 	currentRule := &cato_go_sdk.Policy_Policy_WanFirewall_Policy_Rules_Rule{}
 	currentSubPolicyID := types.StringNull()
 	for _, ruleListItem := range ruleList {
-		if ruleListItem.GetRule().ID == ruleID {
+		if ruleListItem.GetRule().GetID() == ruleID {
 			convertReadValues2(&ruleExist, &currentRule, &currentSubPolicyID, ruleListItem)
 
-			// Need to refresh STATE
-			resp.State.SetAttribute(
-				ctx,
-				path.Root("rule").AtName("id"),
-				ruleListItem.GetRule().ID)
+			break
 		}
 	}
 
@@ -290,7 +237,11 @@ func (r *WanFwRuleResource) Read(ctx context.Context, req resource.ReadRequest, 
 		"OUTPUT": utils.InterfaceToJSONString(currentRule),
 	})
 
-	ruleInput, hydrateDiags := HydrateWanRuleState(ctx, state, currentRule)
+	groups, mapping := r.readCurrentApplicationGroups(ctx, state.Rule, ruleID, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	ruleInput, hydrateDiags := hydrateWanRuleState(ctx, state, currentRule, mapping, groups, true)
 	resp.Diagnostics.Append(hydrateDiags...)
 
 	diags = resp.State.SetAttribute(ctx, path.Root("rule"), ruleInput)
@@ -318,15 +269,15 @@ func (r *WanFwRuleResource) Read(ctx context.Context, req resource.ReadRequest, 
 
 //nolint:funlen
 func (r *WanFwRuleResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan Rule
-	diags := req.Plan.Get(ctx, &plan)
-	resp.Diagnostics.Append(diags...)
+	var plan, previous Rule
+	var diags diag.Diagnostics
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &previous)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-
-	input, diags := HydrateWanRuleAPI(ctx, plan)
-	resp.Diagnostics.Append(diags...)
+	prior := previous.Rule
+	input, mapping := r.prepareMutation(ctx, plan, prior, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -336,8 +287,15 @@ func (r *WanFwRuleResource) Update(ctx context.Context, req resource.UpdateReque
 	resp.Diagnostics.Append(diags...)
 
 	// settings other rule attributes
-	inputMoveRule.ID = *ruleInput.ID.ValueStringPointer()
-	input.Update.ID = *ruleInput.ID.ValueStringPointer()
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	inputMoveRule.ID = ruleInput.ID.ValueString()
+	if inputMoveRule.ID == "" {
+		resp.Diagnostics.AddError("Cannot update policy rule", "The rule ID is missing from the plan.")
+		return
+	}
+	input.Update.ID = inputMoveRule.ID
 
 	// move rule
 	moveRule, err := r.resourceAPI().PolicyWanFirewallMoveRule(ctx, inputMoveRule, r.client.AccountId)
@@ -349,14 +307,9 @@ func (r *WanFwRuleResource) Update(ctx context.Context, req resource.UpdateReque
 		return
 	}
 
-	// check for errors
-	if moveRule.Policy.WanFirewall.MoveRule.Status != cato_models.PolicyMutationStatusSuccess {
-		for _, item := range moveRule.Policy.WanFirewall.MoveRule.GetErrors() {
-			resp.Diagnostics.AddError(
-				"API Error Moving Rule Resource",
-				fmt.Sprintf("%s : %s", *item.ErrorCode, *item.ErrorMessage),
-			)
-		}
+	resultMove := moveRule.GetPolicy().GetWanFirewall().GetMoveRule()
+	if err := sharedpolicy.MutationResult(resultMove.GetStatus(), resultMove.GetErrors()); err != nil {
+		resp.Diagnostics.AddError("Cannot move policy rule", err.Error())
 		return
 	}
 
@@ -378,14 +331,9 @@ func (r *WanFwRuleResource) Update(ctx context.Context, req resource.UpdateReque
 		return
 	}
 
-	// check for errors
-	if updateRuleResponse.Policy.WanFirewall.UpdateRule.Status != cato_models.PolicyMutationStatusSuccess {
-		for _, item := range updateRuleResponse.Policy.WanFirewall.UpdateRule.GetErrors() {
-			resp.Diagnostics.AddError(
-				"API Error Creating Resource",
-				fmt.Sprintf("%s : %s", *item.ErrorCode, *item.ErrorMessage),
-			)
-		}
+	resultUpdate := updateRuleResponse.GetPolicy().GetWanFirewall().GetUpdateRule()
+	if err := sharedpolicy.MutationResult(resultUpdate.GetStatus(), resultUpdate.GetErrors()); err != nil {
+		resp.Diagnostics.AddError("Cannot update policy rule", err.Error())
 		return
 	}
 
@@ -401,35 +349,17 @@ func (r *WanFwRuleResource) Update(ctx context.Context, req resource.UpdateReque
 		return
 	}
 
-	// Read rule and hydrate response to state
-	queryWanPolicy := &cato_models.WanFirewallPolicyInput{}
-	wanFWQueryResponse, err := r.resourceAPI().PolicyWanFirewall(ctx, queryWanPolicy, r.client.AccountId)
-	tflog.Debug(ctx, "wanFWQueryResponse", map[string]interface{}{
-		"wanFWQueryResponse": utils.InterfaceToJSONString(wanFWQueryResponse),
-	})
-	if err != nil {
-		resp.Diagnostics.AddError(
-			"Catov2 API PolicyWanFirewall error",
-			err.Error(),
-		)
+	currentRule := r.readAppliedRule(ctx, input.Update.ID, &resp.Diagnostics)
+	if currentRule == nil {
 		return
 	}
 
-	ruleList := wanFWQueryResponse.GetPolicy().WanFirewall.Policy.GetRules()
-	currentRule := &cato_go_sdk.Policy_Policy_WanFirewall_Policy_Rules_Rule{}
-	// Get current rule from response by ID
-	for _, ruleListItem := range ruleList {
-		if ruleListItem.GetRule().ID == updateRuleResponse.GetPolicy().GetWanFirewall().GetUpdateRule().Rule.GetRule().ID {
-			currentRule = ruleListItem.GetRule()
-			break
-		}
-	}
-	tflog.Warn(ctx, "TFLOG_WARN_WAN_createRule.readResponse", map[string]interface{}{
-		"OUTPUT": utils.InterfaceToJSONString(currentRule),
-	})
-
 	// Hydrate ruleInput from api response
-	ruleInputRead, hydrateDiags := HydrateWanRuleState(ctx, plan, currentRule)
+	groups := r.readAppliedApplicationGroups(ctx, currentRule.ID, plan.Rule, prior, mapping, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	ruleInputRead, hydrateDiags := hydrateWanRuleState(ctx, plan, currentRule, mapping, groups, true)
 	resp.Diagnostics.Append(hydrateDiags...)
 
 	ruleObject := convertUpdateInput4(ctx, plan, &diags, currentRule, &ruleInputRead)
@@ -437,14 +367,8 @@ func (r *WanFwRuleResource) Update(ctx context.Context, req resource.UpdateReque
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	// Assign ruleObject to state
 	plan.Rule = ruleObject
-
-	diags = resp.State.Set(ctx, plan)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
+	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
 func (r *WanFwRuleResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -485,4 +409,90 @@ func (r *WanFwRuleResource) Delete(ctx context.Context, req resource.DeleteReque
 		)
 		return
 	}
+}
+
+func (r *WanFwRuleResource) readAppliedApplicationGroups(
+	ctx context.Context,
+	ruleID string,
+	plan, prior types.Object,
+	mapping categorygroup.Mapping,
+	diags *diag.Diagnostics,
+) *categorygroup.RuleGroups {
+	readGroups := categorygroup.RuleHasReferences(plan, "group") ||
+		mapping != nil && categorygroup.RuleHasReferences(plan, "custom_category") ||
+		mapping.ClearsGroups(categorygroup.Application(prior)) ||
+		categorygroup.RuleHasReferences(prior, "group") ||
+		categorygroup.RuleHasReferences(prior, "mapped_groups")
+	if !readGroups {
+		return nil
+	}
+	var groups *categorygroup.RuleGroups
+	err := sharedpolicy.WithTransientReadRetry(ctx, "WAN Firewall application groups post-mutation read", func() error {
+		var err error
+		groups, err = r.resourceAPI().PolicyWanFirewallApplicationGroups(ctx, r.client.AccountId, ruleID)
+		return err
+	})
+	if err != nil {
+		diags.AddError("Cannot read WAN Firewall application groups", err.Error())
+	} else if groups == nil {
+		diags.AddError("Cannot read WAN Firewall application groups", "The policy response does not support application groups.")
+	}
+	return groups
+}
+
+func (r *WanFwRuleResource) prepareMutation(
+	ctx context.Context,
+	plan Rule,
+	prior types.Object,
+	diags *diag.Diagnostics,
+) (HydrateWanAPITypes, categorygroup.Mapping) {
+	mapping := categorygroup.ForMutation(ctx, r.resourceAPI(), r.client.AccountId, plan.Rule, prior, diags)
+	if diags.HasError() {
+		return HydrateWanAPITypes{}, nil
+	}
+	input, inputDiags := hydrateWanRuleAPI(ctx, plan, prior, mapping)
+	diags.Append(inputDiags...)
+	return input, mapping
+}
+
+func (r *WanFwRuleResource) readCurrentApplicationGroups(
+	ctx context.Context,
+	rule types.Object,
+	ruleID string,
+	diags *diag.Diagnostics,
+) (*categorygroup.RuleGroups, categorygroup.Mapping) {
+	api := r.resourceAPI()
+	groups, err := api.PolicyWanFirewallApplicationGroups(ctx, r.client.AccountId, ruleID)
+	if err != nil {
+		diags.AddError("Cannot read WAN Firewall application groups", err.Error())
+		return nil, nil
+	}
+	return groups, categorygroup.ForRead(ctx, api, r.client.AccountId, rule, diags)
+}
+
+func (r *WanFwRuleResource) readAppliedRule(
+	ctx context.Context, ruleID string, diags *diag.Diagnostics,
+) *cato_go_sdk.Policy_Policy_WanFirewall_Policy_Rules_Rule {
+	if ruleID == "" {
+		diags.AddError("Cannot read applied WAN Firewall rule", "The API did not return a rule ID.")
+		return nil
+	}
+	var body *cato_go_sdk.Policy
+	err := sharedpolicy.WithTransientReadRetry(ctx, "PolicyWanFirewall post-mutation read", func() error {
+		var err error
+		body, err = r.resourceAPI().PolicyWanFirewall(ctx, &cato_models.WanFirewallPolicyInput{}, r.client.AccountId)
+		return err
+	})
+	if err != nil {
+		diags.AddError("Catov2 API PolicyWanFirewall error", err.Error())
+		return nil
+	}
+	for _, item := range body.GetPolicy().GetWanFirewall().GetPolicy().GetRules() {
+		rule := item.GetRule()
+		if rule.GetID() == ruleID {
+			return rule
+		}
+	}
+	diags.AddError("Cannot read applied WAN Firewall rule", fmt.Sprintf("Rule %q was missing from the policy after publish.", ruleID))
+	return nil
 }

@@ -5,6 +5,7 @@ package wnw_rule
 import (
 	"bytes"
 	"fmt"
+	"os"
 	"testing"
 	"text/template"
 
@@ -80,6 +81,27 @@ func TestAccWanNetwork_Simple(t *testing.T) {
 	})
 }
 
+func TestAccWanNetwork_ApplicationGroup(t *testing.T) {
+	acc.SkipByEnv(t)
+	groupID := os.Getenv("CATO_ACC_APPLICATION_GROUP_ID")
+	if groupID == "" {
+		t.Skip("Set CATO_ACC_APPLICATION_GROUP_ID to an advanced group for application criteria in the test account.")
+	}
+	acc.RequireLive(t)
+
+	cfg := newWanNetworkCfg(t)
+	const target = "cato_wnw_rule.simple"
+	config := func(application string) string {
+		return cfg.prepareTfCfg(map[string]any{"Name": cfg.resName, "Application": application, "Enabled": false}, wanNetworkSimpleTFs[0])
+	}
+	categoryID := os.Getenv("CATO_ACC_APPLICATION_CUSTOM_CATEGORY_ID")
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: acc.TestAccProtoV6ProviderFactories,
+		PreCheck:                 acc.CheckCMAVars(t),
+		Steps:                    acc.CC2AGRuleSteps(config, target, "rule.application", categoryID, groupID),
+	})
+}
+
 type wanNetworkCfg struct {
 	resName string
 	t       *testing.T
@@ -108,7 +130,9 @@ func (p wanNetworkCfg) prepareTfCfg(data map[string]any, tmplText string) string
 
 func (p wanNetworkCfg) getTfConfigSimple(index int) string {
 	data := map[string]any{
-		"Name": p.resName,
+		"Name":        p.resName,
+		"Application": "{}",
+		"Enabled":     true,
 	}
 	return p.prepareTfCfg(data, wanNetworkSimpleTFs[index])
 }
@@ -120,7 +144,7 @@ var wanNetworkSimpleTFs = []string{
 		}
 		rule = {
 			name       = "{{ .Name }}"
-			enabled    = true
+			enabled    = {{ .Enabled }}
 			rule_type  = "WAN"
 			route_type = "NONE"
 
@@ -146,7 +170,7 @@ var wanNetworkSimpleTFs = []string{
 
 			source      = {}
 			destination = {}
-			application = {}
+			application = {{ .Application }}
 		}
 	}
 	`,

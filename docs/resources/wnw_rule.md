@@ -112,6 +112,9 @@ resource "cato_wnw_rule" "kitchen_sink" {
                     name = "Test Custom App"
                 },
             ]
+            # On accounts with advanced groups, use group in place of custom_category.
+            # group = [{ name = "Approved Applications" }]
+            # For custom_category, mapped_groups shows the corresponding advanced groups in state.
             custom_category   = [
                 {
                     # id   = "27782"
@@ -267,6 +270,9 @@ resource "cato_wnw_rule" "kitchen_sink" {
                             name = "Test Custom App"
                         },
                     ]
+                    # On accounts with advanced groups, use group in place of custom_category.
+                    # group = [{ name = "Approved Applications" }]
+                    # For custom_category, mapped_groups shows the corresponding advanced groups in state.
                     custom_category   = [
                         {
                             # id   = "27782"
@@ -605,12 +611,17 @@ Optional:
 - `app_category` (Attributes Set) Application categories (see [below for nested schema](#nestedatt--rule--application--app_category))
 - `application` (Attributes Set) Applications (see [below for nested schema](#nestedatt--rule--application--application))
 - `custom_app` (Attributes Set) Custom applications (see [below for nested schema](#nestedatt--rule--application--custom_app))
-- `custom_category` (Attributes Set) Custom categories (see [below for nested schema](#nestedatt--rule--application--custom_category))
+- `custom_category` (Attributes Set, Deprecated) Custom categories (see [below for nested schema](#nestedatt--rule--application--custom_category))
 - `custom_service` (Attributes List) Custom services (see [below for nested schema](#nestedatt--rule--application--custom_service))
 - `custom_service_ip` (Attributes List) Custom service IPs (see [below for nested schema](#nestedatt--rule--application--custom_service_ip))
 - `domain` (List of String) Domains
 - `fqdn` (List of String) Fully qualified domain names
+- `group` (Attributes Set) Group (see [below for nested schema](#nestedatt--rule--application--group))
 - `service` (Attributes Set) Services (see [below for nested schema](#nestedatt--rule--application--service))
+
+Read-Only:
+
+- `mapped_groups` (Attributes Set) groups matching custom_categories (see [below for nested schema](#nestedatt--rule--application--mapped_groups))
 
 <a id="nestedatt--rule--application--app_category"></a>
 ### Nested Schema for `rule.application.app_category`
@@ -686,6 +697,15 @@ Optional:
 
 
 
+<a id="nestedatt--rule--application--group"></a>
+### Nested Schema for `rule.application.group`
+
+Optional:
+
+- `id` (String) Group ID
+- `name` (String) Group name
+
+
 <a id="nestedatt--rule--application--service"></a>
 ### Nested Schema for `rule.application.service`
 
@@ -693,6 +713,15 @@ Optional:
 
 - `id` (String) service ID
 - `name` (String) service name
+
+
+<a id="nestedatt--rule--application--mapped_groups"></a>
+### Nested Schema for `rule.application.mapped_groups`
+
+Optional:
+
+- `id` (String) Mapped group ID
+- `name` (String) Mapped group name
 
 
 
@@ -904,12 +933,17 @@ Optional:
 - `app_category` (Attributes Set) Application Categories (see [below for nested schema](#nestedatt--rule--exceptions--application--app_category))
 - `application` (Attributes Set) Application defined for your account (see [below for nested schema](#nestedatt--rule--exceptions--application--application))
 - `custom_app` (Attributes Set) Custom Applications (see [below for nested schema](#nestedatt--rule--exceptions--application--custom_app))
-- `custom_category` (Attributes Set) Custom Application Categories (see [below for nested schema](#nestedatt--rule--exceptions--application--custom_category))
+- `custom_category` (Attributes Set, Deprecated) Custom Application Categories (see [below for nested schema](#nestedatt--rule--exceptions--application--custom_category))
 - `custom_service` (Attributes List) Custom services (see [below for nested schema](#nestedatt--rule--exceptions--application--custom_service))
 - `custom_service_ip` (Attributes List) Custom service IPs (see [below for nested schema](#nestedatt--rule--exceptions--application--custom_service_ip))
 - `domain` (List of String) Domain names matching criteria for the exception.
 - `fqdn` (List of String) Fully Qualified Domain Names matching criteria for the exception.
+- `group` (Attributes Set) Group (see [below for nested schema](#nestedatt--rule--exceptions--application--group))
 - `service` (Attributes Set) Services (see [below for nested schema](#nestedatt--rule--exceptions--application--service))
+
+Read-Only:
+
+- `mapped_groups` (Attributes Set) groups matching custom_categories (see [below for nested schema](#nestedatt--rule--exceptions--application--mapped_groups))
 
 <a id="nestedatt--rule--exceptions--application--app_category"></a>
 ### Nested Schema for `rule.exceptions.application.app_category`
@@ -985,6 +1019,15 @@ Optional:
 
 
 
+<a id="nestedatt--rule--exceptions--application--group"></a>
+### Nested Schema for `rule.exceptions.application.group`
+
+Optional:
+
+- `id` (String) Group ID
+- `name` (String) Group name
+
+
 <a id="nestedatt--rule--exceptions--application--service"></a>
 ### Nested Schema for `rule.exceptions.application.service`
 
@@ -992,6 +1035,15 @@ Optional:
 
 - `id` (String) service ID
 - `name` (String) service name
+
+
+<a id="nestedatt--rule--exceptions--application--mapped_groups"></a>
+### Nested Schema for `rule.exceptions.application.mapped_groups`
+
+Optional:
+
+- `id` (String) Mapped group ID
+- `name` (String) Mapped group name
 
 
 

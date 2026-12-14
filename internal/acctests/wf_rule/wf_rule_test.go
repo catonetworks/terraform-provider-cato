@@ -5,6 +5,7 @@ package wf_rule
 import (
 	"bytes"
 	"fmt"
+	"os"
 	"testing"
 	"text/template"
 
@@ -66,6 +67,27 @@ func TestAccWanFw_Simple(t *testing.T) {
 	})
 }
 
+func TestAccWanFw_ApplicationGroup(t *testing.T) {
+	acc.SkipByEnv(t)
+	groupID := os.Getenv("CATO_ACC_APPLICATION_GROUP_ID")
+	if groupID == "" {
+		t.Skip("Set CATO_ACC_APPLICATION_GROUP_ID to an advanced group for application criteria in the test account.")
+	}
+	acc.RequireLive(t)
+
+	cfg := newWanFwCfg(t)
+	const target = "cato_wf_rule.simple"
+	config := func(application string) string {
+		return cfg.prepareTfCfg(map[string]any{"Name": cfg.resName, "Application": application, "Enabled": false}, wanFwSimpleTFs[0])
+	}
+	categoryID := os.Getenv("CATO_ACC_APPLICATION_CUSTOM_CATEGORY_ID")
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: acc.TestAccProtoV6ProviderFactories,
+		PreCheck:                 acc.CheckCMAVars(t),
+		Steps:                    acc.CC2AGRuleSteps(config, target, "rule.application", categoryID, groupID),
+	})
+}
+
 type wanFwCfg struct {
 	resName string
 	t       *testing.T
@@ -94,7 +116,9 @@ func (p wanFwCfg) prepareTfCfg(data map[string]any, tmplText string) string {
 
 func (p wanFwCfg) getTfConfigSimple(index int) string {
 	data := map[string]any{
-		"Name": p.resName,
+		"Name":        p.resName,
+		"Application": "{}",
+		"Enabled":     true,
 	}
 	return p.prepareTfCfg(data, wanFwSimpleTFs[index])
 }
@@ -106,12 +130,12 @@ var wanFwSimpleTFs = []string{
 		}
 		rule = {
 			name      = "{{ .Name }}"
-			enabled   = true
+			enabled   = {{ .Enabled }}
 			action    = "ALLOW"
 			direction = "BOTH"
 			source      = {}
 			destination = {}
-			application = {}
+			application = {{ .Application }}
 			tracking = {
 				event = {
 					enabled = true

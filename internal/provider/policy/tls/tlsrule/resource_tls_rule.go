@@ -6,12 +6,15 @@ import (
 
 	cato_go_sdk "github.com/catonetworks/cato-go-sdk"
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	path "github.com/hashicorp/terraform-plugin-framework/path"
 	resource "github.com/hashicorp/terraform-plugin-framework/resource"
 	types "github.com/hashicorp/terraform-plugin-framework/types"
 	tflog "github.com/hashicorp/terraform-plugin-log/tflog"
 
 	catoclient "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/catoclient"
+	sharedpolicy "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy/categorygroup"
 	utils "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/utils"
 )
 
@@ -59,8 +62,8 @@ func (r *tlsInspectionRuleResource) Create(ctx context.Context, req resource.Cre
 		return
 	}
 
-	input, diags := hydrateTLSRuleAPI(ctx, plan)
-	resp.Diagnostics.Append(diags...)
+	prior := types.Object{}
+	input, mapping := r.prepareMutation(ctx, plan, prior, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -105,35 +108,14 @@ func (r *tlsInspectionRuleResource) Create(ctx context.Context, req resource.Cre
 		return
 	}
 
-	// Read rule and hydrate response to state
-	body, err := r.resourceAPI().Tlsinspectpolicy(ctx, r.client.AccountId)
-	if err != nil {
-		resp.Diagnostics.AddError(
-			"Catov2 API PolicyTlsInspect error",
-			err.Error(),
-		)
+	effectiveRuleID := createRuleResponse.GetPolicy().GetTLSInspect().GetAddRule().GetRule().GetRule().GetID()
+	currentRule := r.readAppliedRule(ctx, effectiveRuleID, &resp.Diagnostics)
+	if currentRule == nil {
 		return
 	}
 
-	ruleList := body.GetPolicy().TLSInspect.Policy.GetRules()
-	currentRule := &cato_go_sdk.Tlsinspectpolicy_Policy_TLSInspect_Policy_Rules_Rule{}
-	// Get current rule from response by ID
-	for _, ruleListItem := range ruleList {
-		if ruleListItem.GetRule().ID == createRuleResponse.GetPolicy().GetTLSInspect().GetAddRule().Rule.GetRule().ID {
-			currentRule = ruleListItem.GetRule()
-			resp.State.SetAttribute(
-				ctx,
-				path.Root("rule").AtName("id"),
-				ruleListItem.GetRule().ID)
-			break
-		}
-	}
-	tflog.Warn(ctx, "TFLOG_WARN_TLS_createRule.readResponse", map[string]interface{}{
-		"OUTPUT": utils.InterfaceToJSONString(currentRule),
-	})
-
 	// Hydrate ruleInput from api response
-	ruleInputRead, hydrateDiags := hydrateTLSRuleState(ctx, plan, currentRule)
+	ruleInputRead, hydrateDiags := hydrateTLSRuleState(ctx, plan, currentRule, mapping)
 	resp.Diagnostics.Append(hydrateDiags...)
 	convertCreateInput(currentRule, &ruleInputRead)
 	tflog.Info(ctx, "ruleInputRead - "+fmt.Sprintf("%v", ruleInputRead))
@@ -145,13 +127,7 @@ func (r *tlsInspectionRuleResource) Create(ctx context.Context, req resource.Cre
 	}
 	populateTLSRuleState(&plan, currentRule, ruleObject)
 
-	// Set the complete plan to state
-	diags = resp.State.Set(ctx, plan)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	resp.Diagnostics.Append(diags...)
+	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
 func (r *tlsInspectionRuleResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -171,47 +147,27 @@ func (r *tlsInspectionRuleResource) Read(ctx context.Context, req resource.ReadR
 		return
 	}
 
-	// Retrieve rule ID
-	var ruleID string
-	if !state.Rule.IsNull() && !state.Rule.IsUnknown() {
-		rule := convertReadValues(ctx, state, &diags)
-		if diags.HasError() {
-			tflog.Debug(ctx, "Failed to convert full state to struct, attempting to extract ID only")
-			resp.Diagnostics = resp.Diagnostics[:0]
-
-			ruleAttrs := state.Rule.Attributes()
-			if idValue, ok := ruleAttrs["id"]; ok && !idValue.IsNull() {
-				ruleID = idValue.(types.String).ValueString()
-			} else {
-				resp.Diagnostics.AddError(
-					"Unable to extract rule ID from state",
-					"Could not find rule ID in state during import",
-				)
-				return
-			}
-		} else {
-			ruleID = rule.ID.ValueString()
-		}
-	} else {
-		resp.Diagnostics.AddError(
-			"Invalid state",
-			"Rule state is null or unknown",
-		)
+	id, _ := state.Rule.Attributes()["id"].(types.String)
+	ruleID := id.ValueString()
+	if ruleID == "" {
+		resp.Diagnostics.AddError("Invalid rule state", "The rule ID is missing from Terraform state.")
+		return
+	}
+	policy := body.GetPolicy().GetTLSInspect()
+	if policy == nil {
+		resp.Diagnostics.AddError("Cannot read TLS Inspection rule", "The API response did not contain the policy.")
 		return
 	}
 
-	ruleList := body.GetPolicy().TLSInspect.Policy.GetRules()
+	ruleList := policy.GetPolicy().GetRules()
 	ruleExist := false
 	currentRule := &cato_go_sdk.Tlsinspectpolicy_Policy_TLSInspect_Policy_Rules_Rule{}
 	for _, ruleListItem := range ruleList {
-		if ruleListItem.GetRule().ID == ruleID {
+		if ruleListItem.GetRule().GetID() == ruleID {
 			ruleExist = true
 			currentRule = ruleListItem.GetRule()
 
-			resp.State.SetAttribute(
-				ctx,
-				path.Root("rule").AtName("id"),
-				ruleListItem.GetRule().ID)
+			break
 		}
 	}
 
@@ -226,14 +182,19 @@ func (r *tlsInspectionRuleResource) Read(ctx context.Context, req resource.ReadR
 		"OUTPUT": utils.InterfaceToJSONString(currentRule),
 	})
 
-	ruleInput, hydrateDiags := hydrateTLSRuleState(ctx, state, currentRule)
-	resp.Diagnostics.Append(hydrateDiags...)
-
-	diags = resp.State.SetAttribute(ctx, path.Root("rule"), ruleInput)
+	mapping := categorygroup.ForRead(
+		ctx, r.resourceAPI(), r.client.AccountId, state.Rule, &resp.Diagnostics,
+	)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	resp.Diagnostics.Append(diags...)
+	ruleInput, hydrateDiags := hydrateTLSRuleState(ctx, state, currentRule, mapping)
+	resp.Diagnostics.Append(hydrateDiags...)
+
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("rule"), ruleInput)...)
 
 	// Check if position is set in state, if not default to LAST_IN_POLICY
 	curAtObj, diagstmp := convertReadState(ctx, state, &diags, &resp.Diagnostics)
@@ -241,28 +202,24 @@ func (r *tlsInspectionRuleResource) Read(ctx context.Context, req resource.ReadR
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	diags = resp.State.SetAttribute(ctx, path.Root("at"), curAtObj)
-	resp.Diagnostics.Append(diags...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("at"), curAtObj)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-
-	// Set ID at root level
-	diags = resp.State.SetAttribute(ctx, path.Root("id"), types.StringValue(ruleID))
-	resp.Diagnostics.Append(diags...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), types.StringValue(ruleID))...)
 }
 
 //nolint:funlen
 func (r *tlsInspectionRuleResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan InspectionRule
-	diags := req.Plan.Get(ctx, &plan)
-	resp.Diagnostics.Append(diags...)
+	var plan, previous InspectionRule
+	var diags diag.Diagnostics
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &previous)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-
-	input, diags := hydrateTLSRuleAPI(ctx, plan)
-	resp.Diagnostics.Append(diags...)
+	prior := previous.Rule
+	input, mapping := r.prepareMutation(ctx, plan, prior, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -272,8 +229,15 @@ func (r *tlsInspectionRuleResource) Update(ctx context.Context, req resource.Upd
 	resp.Diagnostics.Append(diags...)
 
 	// Settings other rule attributes
-	inputMoveRule.ID = *ruleInput.ID.ValueStringPointer()
-	input.update.ID = *ruleInput.ID.ValueStringPointer()
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	inputMoveRule.ID = ruleInput.ID.ValueString()
+	if inputMoveRule.ID == "" {
+		resp.Diagnostics.AddError("Cannot update policy rule", "The rule ID is missing from the plan.")
+		return
+	}
+	input.update.ID = inputMoveRule.ID
 
 	// Move rule
 	moveRule, err := r.resourceAPI().PolicyTLSInspectMoveRule(ctx, inputMoveRule, r.client.AccountId)
@@ -285,14 +249,9 @@ func (r *tlsInspectionRuleResource) Update(ctx context.Context, req resource.Upd
 		return
 	}
 
-	// Check for errors
-	if moveRule.Policy.TLSInspect.MoveRule.Status != cato_models.PolicyMutationStatusSuccess {
-		for _, item := range moveRule.Policy.TLSInspect.MoveRule.GetErrors() {
-			resp.Diagnostics.AddError(
-				"API Error Moving Rule Resource",
-				fmt.Sprintf("%s : %s", *item.ErrorCode, *item.ErrorMessage),
-			)
-		}
+	resultMove := moveRule.GetPolicy().GetTLSInspect().GetMoveRule()
+	if err := sharedpolicy.MutationResult(resultMove.GetStatus(), resultMove.GetErrors()); err != nil {
+		resp.Diagnostics.AddError("Cannot move policy rule", err.Error())
 		return
 	}
 
@@ -314,14 +273,9 @@ func (r *tlsInspectionRuleResource) Update(ctx context.Context, req resource.Upd
 		return
 	}
 
-	// Check for errors
-	if updateRuleResponse.Policy.TLSInspect.UpdateRule.Status != cato_models.PolicyMutationStatusSuccess {
-		for _, item := range updateRuleResponse.Policy.TLSInspect.UpdateRule.GetErrors() {
-			resp.Diagnostics.AddError(
-				"API Error Updating Resource",
-				fmt.Sprintf("%s : %s", *item.ErrorCode, *item.ErrorMessage),
-			)
-		}
+	resultUpdate := updateRuleResponse.GetPolicy().GetTLSInspect().GetUpdateRule()
+	if err := sharedpolicy.MutationResult(resultUpdate.GetStatus(), resultUpdate.GetErrors()); err != nil {
+		resp.Diagnostics.AddError("Cannot update policy rule", err.Error())
 		return
 	}
 
@@ -336,31 +290,13 @@ func (r *tlsInspectionRuleResource) Update(ctx context.Context, req resource.Upd
 		return
 	}
 
-	// Read rule and hydrate response to state
-	body, err := r.resourceAPI().Tlsinspectpolicy(ctx, r.client.AccountId)
-	if err != nil {
-		resp.Diagnostics.AddError(
-			"Catov2 API PolicyTlsInspect error",
-			err.Error(),
-		)
+	currentRule := r.readAppliedRule(ctx, input.update.ID, &resp.Diagnostics)
+	if currentRule == nil {
 		return
 	}
 
-	ruleList := body.GetPolicy().TLSInspect.Policy.GetRules()
-	currentRule := &cato_go_sdk.Tlsinspectpolicy_Policy_TLSInspect_Policy_Rules_Rule{}
-	for _, ruleListItem := range ruleList {
-		if ruleListItem.GetRule().ID == updateRuleResponse.GetPolicy().GetTLSInspect().GetUpdateRule().Rule.GetRule().ID {
-			currentRule = ruleListItem.GetRule()
-			break
-		}
-	}
-
-	tflog.Warn(ctx, "TFLOG_WARN_TLS_updateRule.readResponse", map[string]interface{}{
-		"OUTPUT": utils.InterfaceToJSONString(currentRule),
-	})
-
 	// Hydrate ruleInput from api response
-	ruleInputRead, hydrateDiags := hydrateTLSRuleState(ctx, plan, currentRule)
+	ruleInputRead, hydrateDiags := hydrateTLSRuleState(ctx, plan, currentRule, mapping)
 	resp.Diagnostics.Append(hydrateDiags...)
 	ruleObject := convertUpdateInput2(ctx, &diags, currentRule, &ruleInputRead)
 	resp.Diagnostics.Append(diags...)
@@ -432,4 +368,46 @@ func (r *tlsInspectionRuleResource) ImportState(
 
 	// Set rule.id to the imported ID
 	resp.State.SetAttribute(ctx, path.Root("rule").AtName("id"), req.ID)
+}
+
+func (r *tlsInspectionRuleResource) prepareMutation(
+	ctx context.Context,
+	plan InspectionRule,
+	prior types.Object,
+	diags *diag.Diagnostics,
+) (hydrateTLSAPITypes, categorygroup.Mapping) {
+	mapping := categorygroup.ForMutation(ctx, r.resourceAPI(), r.client.AccountId, plan.Rule, prior, diags)
+	if diags.HasError() {
+		return hydrateTLSAPITypes{}, nil
+	}
+	input, inputDiags := hydrateTLSRuleAPI(ctx, plan, prior, mapping)
+	diags.Append(inputDiags...)
+	return input, mapping
+}
+
+func (r *tlsInspectionRuleResource) readAppliedRule(
+	ctx context.Context, ruleID string, diags *diag.Diagnostics,
+) *cato_go_sdk.Tlsinspectpolicy_Policy_TLSInspect_Policy_Rules_Rule {
+	if ruleID == "" {
+		diags.AddError("Cannot read applied TLS Inspection rule", "The API did not return a rule ID.")
+		return nil
+	}
+	var body *cato_go_sdk.Tlsinspectpolicy
+	err := sharedpolicy.WithTransientReadRetry(ctx, "Tlsinspectpolicy post-mutation read", func() error {
+		var err error
+		body, err = r.resourceAPI().Tlsinspectpolicy(ctx, r.client.AccountId)
+		return err
+	})
+	if err != nil {
+		diags.AddError("Catov2 API Tlsinspectpolicy error", err.Error())
+		return nil
+	}
+	for _, item := range body.GetPolicy().GetTLSInspect().GetPolicy().GetRules() {
+		rule := item.GetRule()
+		if rule.GetID() == ruleID {
+			return rule
+		}
+	}
+	diags.AddError("Cannot read applied TLS Inspection rule", fmt.Sprintf("Rule %q was missing from the policy after publish.", ruleID))
+	return nil
 }

@@ -170,7 +170,7 @@ func TestInternetFwRuleDuplicateAppCategoriesLifecycle(t *testing.T) {
 					return checkInput(input.Rule.Destination.AppCategory)
 				}), "account-123").Return(SuccessfulAddRuleResponse("rule-123"), nil).Once()
 			case "update":
-				mockClient.EXPECT().PolicyInternetFirewallMoveRule(mock.Anything, mock.Anything, mock.Anything, "account-123").Return(successfulMoveRuleResponse("rule-123"), nil).Once()
+				mockClient.EXPECT().PolicyInternetFirewallMoveRule(mock.Anything, mock.Anything, mock.Anything, "account-123").Return(successfulMoveRuleResponse(), nil).Once()
 				mockClient.EXPECT().PolicyInternetFirewallUpdateRule(mock.Anything, mock.Anything, mock.MatchedBy(func(input cato_models.InternetFirewallUpdateRuleInput) bool {
 					return checkInput(input.Rule.Destination.AppCategory)
 				}), "account-123").Return(SuccessfulUpdateRuleResponse("rule-123"), nil).Once()
@@ -189,6 +189,8 @@ func TestInternetFwRuleDuplicateAppCategoriesLifecycle(t *testing.T) {
 				require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
 				result = resp.State
 			case "read":
+				mockClient.EXPECT().PolicyInternetFirewallDestinationGroups(mock.Anything, "account-123", "rule-123").
+					Return(&cato_models.InternetFirewallRule{ID: "rule-123"}, nil).Once()
 				resp := &resource.ReadResponse{State: state}
 				r.Read(ctx, resource.ReadRequest{State: state}, resp)
 				require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)

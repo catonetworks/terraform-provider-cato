@@ -6,10 +6,13 @@ import (
 	clientv2 "github.com/Yamashou/gqlgenc/clientv2"
 	cato_go_sdk "github.com/catonetworks/cato-go-sdk"
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
+
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy/categorygroup"
 )
 
 // ResourceClient contains only the SDK operations used by this resource.
 type ResourceClient interface {
+	categorygroup.Client
 	PolicyWanNetworkAddRule(
 		ctx context.Context,
 		input cato_models.WanNetworkAddRuleInput,
@@ -49,6 +52,7 @@ func (c *sdkClient) PolicyWanNetworkAddRule(
 	accountID string,
 	interceptors ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.PolicyWanNetworkAddRule, error) {
+	interceptors = append(interceptors, categorygroup.ApplicationWireFields("wanNetworkAddRuleInput", false, false))
 	return c.resource.client.Catov2.PolicyWanNetworkAddRule(ctx, input, accountID, interceptors...)
 }
 
@@ -57,6 +61,7 @@ func (c *sdkClient) PolicyWanNetworkPublishPolicyRevision(
 	accountID string,
 	interceptors ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.PolicyWanNetworkPublishPolicyRevision, error) {
+	interceptors = append(interceptors, categorygroup.LegacyApplicationQuery())
 	return c.resource.client.Catov2.PolicyWanNetworkPublishPolicyRevision(ctx, accountID, interceptors...)
 }
 
@@ -66,6 +71,7 @@ func (c *sdkClient) PolicyWanNetworkRemoveRule(
 	accountID string,
 	interceptors ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.PolicyWanNetworkRemoveRule, error) {
+	interceptors = append(interceptors, categorygroup.LegacyApplicationQuery())
 	return c.resource.client.Catov2.PolicyWanNetworkRemoveRule(ctx, input, accountID, interceptors...)
 }
 
@@ -75,6 +81,9 @@ func (c *sdkClient) PolicyWanNetworkUpdateRule(
 	accountID string,
 	interceptors ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.PolicyWanNetworkUpdateRule, error) {
+	clearGroup := input.Rule != nil && input.Rule.Application != nil && len(input.Rule.Application.Group) == 0 &&
+		input.Rule.Application.Group != nil
+	interceptors = append(interceptors, categorygroup.ApplicationWireFields("wanNetworkUpdateRuleInput", true, clearGroup))
 	return c.resource.client.Catov2.PolicyWanNetworkUpdateRule(ctx, input, accountID, interceptors...)
 }
 
@@ -83,10 +92,24 @@ func (c *sdkClient) WanNetworkPolicy(
 	accountID string,
 	interceptors ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.WanNetworkPolicy, error) {
-	return c.resource.client.Catov2.WanNetworkPolicy(ctx, accountID, interceptors...)
+	response, err := c.resource.client.Catov2.WanNetworkPolicy(ctx, accountID, interceptors...)
+	if categorygroup.MatchesSchemaError(err, `Cannot query field "group" on type "WanNetworkRuleApplication".`) {
+		interceptors = append(interceptors, categorygroup.LegacyApplicationQuery())
+		return c.resource.client.Catov2.WanNetworkPolicy(ctx, accountID, interceptors...)
+	}
+	return response, err
 }
 
 // sdkClient forwards operations to the configured SDK client.
 type sdkClient struct{ resource *wanNetworkRuleResource }
 
 var _ ResourceClient = (*sdkClient)(nil)
+
+func (c *sdkClient) GroupsCustomCategoryToGroupsMapping(
+	ctx context.Context,
+	accountID string,
+	paging cato_models.PagingInput,
+	interceptors ...clientv2.RequestInterceptor,
+) (*cato_go_sdk.GroupsCustomCategoryToGroupsMapping, error) {
+	return c.resource.client.Catov2.GroupsCustomCategoryToGroupsMapping(ctx, accountID, paging, interceptors...)
+}

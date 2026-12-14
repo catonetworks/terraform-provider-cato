@@ -37,21 +37,19 @@ func CorrelateWanExceptions(ctx context.Context, planExceptions types.Set, respo
 	for _, planElement := range planElements {
 		planObj, ok := planElement.(types.Object)
 		if !ok {
-			correlatedElements = append(correlatedElements, planElement)
-			continue
+			return &responseExceptions
 		}
 
 		// Find the corresponding response element by matching non-ID fields
 		correspondingResponseElement := findCorrespondingWanResponseElement(ctx, planObj, responseElements)
 
-		if correspondingResponseElement != nil {
-			// Create correlated element that uses response data but preserves plan structure for unknowns
-			correlatedElement := correlateWanExceptionElement(ctx, planObj, *correspondingResponseElement)
-			correlatedElements = append(correlatedElements, correlatedElement)
-		} else {
-			// No corresponding response element found, use plan as-is
-			correlatedElements = append(correlatedElements, planObj)
+		if correspondingResponseElement == nil {
+			// A renamed exception can keep the set size unchanged. Keep the
+			// API's membership so refresh can report the drift.
+			return &responseExceptions
 		}
+		correlatedElement := correlateWanExceptionElement(ctx, planObj, *correspondingResponseElement)
+		correlatedElements = append(correlatedElements, correlatedElement)
 	}
 
 	// Create the correlated set
@@ -266,6 +264,10 @@ func correlateWanNestedObjects(
 
 	// Correlate sets within nested objects (like host, site, etc.)
 	for attrName := range responseNestedAttrs {
+		// Application reference state contains the IDs and names resolved by the API.
+		if nestedFieldName == "application" && (attrName == "custom_category" || attrName == "group") {
+			continue
+		}
 		correlateWanSetElements(ctx, newNestedAttrs, planNestedAttrs, attrName)
 	}
 

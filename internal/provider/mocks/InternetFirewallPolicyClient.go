@@ -40,6 +40,95 @@ func (_m *InternetFirewallPolicyClient) EXPECT() *InternetFirewallPolicyClient_E
 	return &InternetFirewallPolicyClient_Expecter{mock: &_m.Mock}
 }
 
+// GroupsCustomCategoryToGroupsMapping provides a mock function for the type InternetFirewallPolicyClient
+func (_mock *InternetFirewallPolicyClient) GroupsCustomCategoryToGroupsMapping(ctx context.Context, accountID string, pagingInput cato_models.PagingInput, interceptors ...clientv2.RequestInterceptor) (*cato_go_sdk.GroupsCustomCategoryToGroupsMapping, error) {
+	var tmpRet mock.Arguments
+	if len(interceptors) > 0 {
+		tmpRet = _mock.Called(ctx, accountID, pagingInput, interceptors)
+	} else {
+		tmpRet = _mock.Called(ctx, accountID, pagingInput)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for GroupsCustomCategoryToGroupsMapping")
+	}
+
+	var r0 *cato_go_sdk.GroupsCustomCategoryToGroupsMapping
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, cato_models.PagingInput, ...clientv2.RequestInterceptor) (*cato_go_sdk.GroupsCustomCategoryToGroupsMapping, error)); ok {
+		return returnFunc(ctx, accountID, pagingInput, interceptors...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, cato_models.PagingInput, ...clientv2.RequestInterceptor) *cato_go_sdk.GroupsCustomCategoryToGroupsMapping); ok {
+		r0 = returnFunc(ctx, accountID, pagingInput, interceptors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*cato_go_sdk.GroupsCustomCategoryToGroupsMapping)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, cato_models.PagingInput, ...clientv2.RequestInterceptor) error); ok {
+		r1 = returnFunc(ctx, accountID, pagingInput, interceptors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// InternetFirewallPolicyClient_GroupsCustomCategoryToGroupsMapping_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GroupsCustomCategoryToGroupsMapping'
+type InternetFirewallPolicyClient_GroupsCustomCategoryToGroupsMapping_Call struct {
+	*mock.Call
+}
+
+// GroupsCustomCategoryToGroupsMapping is a helper method to define mock.On call
+//   - ctx context.Context
+//   - accountID string
+//   - pagingInput cato_models.PagingInput
+//   - interceptors ...clientv2.RequestInterceptor
+func (_e *InternetFirewallPolicyClient_Expecter) GroupsCustomCategoryToGroupsMapping(ctx interface{}, accountID interface{}, pagingInput interface{}, interceptors ...interface{}) *InternetFirewallPolicyClient_GroupsCustomCategoryToGroupsMapping_Call {
+	return &InternetFirewallPolicyClient_GroupsCustomCategoryToGroupsMapping_Call{Call: _e.mock.On("GroupsCustomCategoryToGroupsMapping",
+		append([]interface{}{ctx, accountID, pagingInput}, interceptors...)...)}
+}
+
+func (_c *InternetFirewallPolicyClient_GroupsCustomCategoryToGroupsMapping_Call) Run(run func(ctx context.Context, accountID string, pagingInput cato_models.PagingInput, interceptors ...clientv2.RequestInterceptor)) *InternetFirewallPolicyClient_GroupsCustomCategoryToGroupsMapping_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 cato_models.PagingInput
+		if args[2] != nil {
+			arg2 = args[2].(cato_models.PagingInput)
+		}
+		var arg3 []clientv2.RequestInterceptor
+		var variadicArgs []clientv2.RequestInterceptor
+		if len(args) > 3 {
+			variadicArgs = args[3].([]clientv2.RequestInterceptor)
+		}
+		arg3 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3...,
+		)
+	})
+	return _c
+}
+
+func (_c *InternetFirewallPolicyClient_GroupsCustomCategoryToGroupsMapping_Call) Return(groupsCustomCategoryToGroupsMapping *cato_go_sdk.GroupsCustomCategoryToGroupsMapping, err error) *InternetFirewallPolicyClient_GroupsCustomCategoryToGroupsMapping_Call {
+	_c.Call.Return(groupsCustomCategoryToGroupsMapping, err)
+	return _c
+}
+
+func (_c *InternetFirewallPolicyClient_GroupsCustomCategoryToGroupsMapping_Call) RunAndReturn(run func(ctx context.Context, accountID string, pagingInput cato_models.PagingInput, interceptors ...clientv2.RequestInterceptor) (*cato_go_sdk.GroupsCustomCategoryToGroupsMapping, error)) *InternetFirewallPolicyClient_GroupsCustomCategoryToGroupsMapping_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // PolicyInternetFirewall provides a mock function for the type InternetFirewallPolicyClient
 func (_mock *InternetFirewallPolicyClient) PolicyInternetFirewall(ctx context.Context, internetFirewallPolicyInput *cato_models.InternetFirewallPolicyInput, accountID string, interceptors ...clientv2.RequestInterceptor) (*cato_go_sdk.Policy, error) {
 	var tmpRet mock.Arguments
@@ -214,6 +303,80 @@ func (_c *InternetFirewallPolicyClient_PolicyInternetFirewallAddRule_Call) Retur
 }
 
 func (_c *InternetFirewallPolicyClient_PolicyInternetFirewallAddRule_Call) RunAndReturn(run func(ctx context.Context, internetFirewallAddRuleInput cato_models.InternetFirewallAddRuleInput, accountID string, interceptors ...clientv2.RequestInterceptor) (*cato_go_sdk.PolicyInternetFirewallAddRule, error)) *InternetFirewallPolicyClient_PolicyInternetFirewallAddRule_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// PolicyInternetFirewallDestinationGroups provides a mock function for the type InternetFirewallPolicyClient
+func (_mock *InternetFirewallPolicyClient) PolicyInternetFirewallDestinationGroups(ctx context.Context, accountID string, ruleID string) (*cato_models.InternetFirewallRule, error) {
+	ret := _mock.Called(ctx, accountID, ruleID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for PolicyInternetFirewallDestinationGroups")
+	}
+
+	var r0 *cato_models.InternetFirewallRule
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (*cato_models.InternetFirewallRule, error)); ok {
+		return returnFunc(ctx, accountID, ruleID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) *cato_models.InternetFirewallRule); ok {
+		r0 = returnFunc(ctx, accountID, ruleID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*cato_models.InternetFirewallRule)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
+		r1 = returnFunc(ctx, accountID, ruleID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// InternetFirewallPolicyClient_PolicyInternetFirewallDestinationGroups_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PolicyInternetFirewallDestinationGroups'
+type InternetFirewallPolicyClient_PolicyInternetFirewallDestinationGroups_Call struct {
+	*mock.Call
+}
+
+// PolicyInternetFirewallDestinationGroups is a helper method to define mock.On call
+//   - ctx context.Context
+//   - accountID string
+//   - ruleID string
+func (_e *InternetFirewallPolicyClient_Expecter) PolicyInternetFirewallDestinationGroups(ctx interface{}, accountID interface{}, ruleID interface{}) *InternetFirewallPolicyClient_PolicyInternetFirewallDestinationGroups_Call {
+	return &InternetFirewallPolicyClient_PolicyInternetFirewallDestinationGroups_Call{Call: _e.mock.On("PolicyInternetFirewallDestinationGroups", ctx, accountID, ruleID)}
+}
+
+func (_c *InternetFirewallPolicyClient_PolicyInternetFirewallDestinationGroups_Call) Run(run func(ctx context.Context, accountID string, ruleID string)) *InternetFirewallPolicyClient_PolicyInternetFirewallDestinationGroups_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *InternetFirewallPolicyClient_PolicyInternetFirewallDestinationGroups_Call) Return(internetFirewallRule *cato_models.InternetFirewallRule, err error) *InternetFirewallPolicyClient_PolicyInternetFirewallDestinationGroups_Call {
+	_c.Call.Return(internetFirewallRule, err)
+	return _c
+}
+
+func (_c *InternetFirewallPolicyClient_PolicyInternetFirewallDestinationGroups_Call) RunAndReturn(run func(ctx context.Context, accountID string, ruleID string) (*cato_models.InternetFirewallRule, error)) *InternetFirewallPolicyClient_PolicyInternetFirewallDestinationGroups_Call {
 	_c.Call.Return(run)
 	return _c
 }

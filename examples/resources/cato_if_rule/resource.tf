@@ -36,6 +36,9 @@ resource "cato_if_rule" "block_test_com_for_remote_users" {
       domain = [
         "test.com"
       ]
+      # Optional advanced group. Use either group or custom_category in a destination.
+      # group = [{ name = "Approved Destinations" }]
+      # For custom_category, mapped_groups shows the corresponding advanced groups in state.
     }
     source = {}
     tracking = {

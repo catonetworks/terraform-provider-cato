@@ -18,6 +18,7 @@ import (
 	customservice "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/customservice"
 	idname "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/idname"
 	iprange "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/iprange"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy/categorygroup"
 	policyrule "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policyrule"
 	utils "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/utils"
 )
@@ -26,8 +27,10 @@ import (
 // diagnostic data as well as cato API data used to either create or update TLS entries
 //
 //nolint:gocyclo,funlen
-func hydrateTLSRuleAPI(ctx context.Context, plan InspectionRule) (hydrateTLSAPITypes, diag.Diagnostics) {
-	diags := []diag.Diagnostic{}
+func hydrateTLSRuleAPI(
+	ctx context.Context, plan InspectionRule, prior types.Object, mapping categorygroup.Mapping,
+) (hydrateTLSAPITypes, diag.Diagnostics) {
+	var diags diag.Diagnostics
 
 	hydrateAPIReturn := hydrateTLSAPITypes{}
 	hydrateAPIReturn.create = cato_models.TLSInspectAddRuleInput{}
@@ -529,28 +532,12 @@ func hydrateTLSRuleAPI(ctx context.Context, plan InspectionRule) (hydrateTLSAPIT
 			}
 
 			// setting application.custom_category
-			if !applicationInput.CustomCategory.IsUnknown() && !applicationInput.CustomCategory.IsNull() {
-				elementsCustomCategoryInput := make([]types.Object, 0, len(applicationInput.CustomCategory.Elements()))
-				diags = append(diags, applicationInput.CustomCategory.ElementsAs(ctx, &elementsCustomCategoryInput, false)...)
-
-				var itemCustomCategoryInput idname.Ref
-				for _, item := range elementsCustomCategoryInput {
-					diags = append(diags, item.As(ctx, &itemCustomCategoryInput, basetypes.ObjectAsOptions{})...)
-
-					ObjectRefOutput, err := utils.TransformObjectRefInput(itemCustomCategoryInput)
-					if err != nil {
-						tflog.Error(ctx, err.Error())
-					}
-
-					ruleApplicationInput.CustomCategory = append(ruleApplicationInput.CustomCategory, &cato_models.CustomCategoryRefInput{
-						By:    cato_models.ObjectRefBy(ObjectRefOutput.By),
-						Input: ObjectRefOutput.Input,
-					})
-				}
-				ruleApplicationUpdateInput.CustomCategory = ruleApplicationInput.CustomCategory
-			} else {
-				ruleApplicationUpdateInput.CustomCategory = make([]*cato_models.CustomCategoryRefInput, 0)
-			}
+			ruleApplicationInput.CustomCategory, ruleApplicationInput.Group = mapping.MutationReferences(
+				ctx, applicationInput.CustomCategory, applicationInput.Group,
+				categorygroup.Application(prior), "rule.application.custom_category", &diags,
+			)
+			ruleApplicationUpdateInput.CustomCategory = ruleApplicationInput.CustomCategory
+			ruleApplicationUpdateInput.Group = ruleApplicationInput.Group
 
 			// setting application.domain
 			if !applicationInput.Domain.IsUnknown() && !applicationInput.Domain.IsNull() {
@@ -693,6 +680,15 @@ func hydrateTLSRuleAPI(ctx context.Context, plan InspectionRule) (hydrateTLSAPIT
 		// /// /// /// /// end rule.application // /// /// /// /// /
 	}
 
+	if rootUpdateRule.Application == nil && categorygroup.Application(plan.Rule).IsNull() {
+		categories, groups := mapping.MutationReferences(
+			ctx, types.Set{}, types.Set{}, categorygroup.Application(prior), "rule.application.custom_category", &diags,
+		)
+		if categories != nil || groups != nil {
+			rootUpdateRule.Application = &cato_models.TLSInspectApplicationUpdateInput{CustomCategory: categories, Group: groups}
+		}
+	}
+
 	hydrateAPIReturn.create.Rule = rootAddRule
 	hydrateAPIReturn.update.Rule = rootUpdateRule
 
@@ -704,6 +700,7 @@ func hydrateTLSRuleState(
 	ctx context.Context,
 	state InspectionRule,
 	currentRule *cato_go_sdk.Tlsinspectpolicy_Policy_TLSInspect_Policy_Rules_Rule,
+	mapping categorygroup.Mapping,
 ) (PolicyPolicyTLSInspectPolicyRulesRule, diag.Diagnostics) {
 	ruleInput := PolicyPolicyTLSInspectPolicyRulesRule{}
 	diags := make(diag.Diagnostics, 0)
@@ -867,8 +864,9 @@ func hydrateTLSRuleState(
 		}
 	}
 
-	curRuleApplicationObj, diagstmp := types.ObjectValue(
-		TLSApplicationAttrTypes,
+	curRuleApplicationObj, diagstmp := mapping.ApplicationState(
+		ctx, TLSApplicationAttrTypes, categorygroup.Application(state.Rule),
+		idname.ParseIDNameSet(ctx, currentRule.Application.Group, &diags),
 		map[string]attr.Value{
 			"application":          idname.ParseIDNameSet(ctx, currentRule.Application.Application, &diags),
 			"custom_app":           idname.ParseIDNameSet(ctx, currentRule.Application.CustomApp, &diags),
@@ -1153,17 +1151,4 @@ func convertDeleteInput2(
 		ID: *ruleInput.ID.ValueStringPointer(),
 	}
 	return resultRemoveRuleInput
-}
-
-// convertReadValues converts between the Terraform model and SDK values.
-func convertReadValues(
-	ctx context.Context,
-	state InspectionRule,
-	priorDiags *diag.Diagnostics,
-) (resultRule PolicyPolicyTLSInspectPolicyRulesRule) {
-	diags := *priorDiags
-	defer func() { *priorDiags = diags }()
-	resultRule = PolicyPolicyTLSInspectPolicyRulesRule{}
-	diags = state.Rule.As(ctx, &resultRule, basetypes.ObjectAsOptions{})
-	return resultRule
 }

@@ -17,6 +17,7 @@ import (
 
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/planmodifiers"
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/idname"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy/categorygroup"
 	utils "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/utils"
 )
 
@@ -294,7 +295,7 @@ func (r *tlsInspectionRuleResource) Schema(_ context.Context, _ resource.SchemaR
 							stringvalidator.OneOf(utils.ToStrings(cato_models.AllOperatingSystem)...),
 						},
 					},
-					"application": schema.SingleNestedAttribute{
+					"application": categorygroup.ApplicationSchema(schema.SingleNestedAttribute{
 						Description: "Application matching criteria",
 						Required:    false,
 						Optional:    true,
@@ -523,7 +524,7 @@ func (r *tlsInspectionRuleResource) Schema(_ context.Context, _ resource.SchemaR
 								NestedObject: schema.NestedAttributeObject{Attributes: idname.SchemaNameID("country")},
 							},
 						},
-					},
+					}),
 				},
 			},
 		},

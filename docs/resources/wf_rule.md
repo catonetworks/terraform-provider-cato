@@ -116,6 +116,9 @@ resource "cato_wf_rule" "example_kitchen_sink" {
                     name = "Test Custom App"
                 },
             ]
+            # On accounts with advanced groups, use group in place of custom_category.
+            # group = [{ name = "Approved Applications" }]
+            # For custom_category, mapped_groups shows the corresponding advanced groups in state.
             custom_category          = [
                 {
                     # id   = "24255"
@@ -286,6 +289,9 @@ resource "cato_wf_rule" "example_kitchen_sink" {
                             name = "Test Custom App"
                         },
                     ]
+                    # On accounts with advanced groups, use group in place of custom_category.
+                    # group = [{ name = "Approved Applications" }]
+                    # For custom_category, mapped_groups shows the corresponding advanced groups in state.
                     custom_category          = [
                         {
                             # id   = "24255"
@@ -689,14 +695,19 @@ Optional:
 - `app_category` (Attributes Set) Cato category of applications which are dynamically updated by Cato (see [below for nested schema](#nestedatt--rule--application--app_category))
 - `application` (Attributes Set) Applications for the rule (pre-defined) (see [below for nested schema](#nestedatt--rule--application--application))
 - `custom_app` (Attributes Set) Custom (user-defined) applications (see [below for nested schema](#nestedatt--rule--application--custom_app))
-- `custom_category` (Attributes Set) Custom Categories – Groups of objects such as predefined and custom applications, predefined and custom services, domains, FQDNs etc. (see [below for nested schema](#nestedatt--rule--application--custom_category))
+- `custom_category` (Attributes Set, Deprecated) Custom Categories – Groups of objects such as predefined and custom applications, predefined and custom services, domains, FQDNs etc. (see [below for nested schema](#nestedatt--rule--application--custom_category))
 - `domain` (List of String) A Second-Level Domain (SLD). It matches all Top-Level Domains (TLD), and subdomains that include the Domain. Example: example.com.
 - `fqdn` (List of String) An exact match of the fully qualified domain (FQDN). Example: www.my.example.com.
 - `global_ip_range` (Attributes Set) Globally defined IP range, IP and subnet objects. (see [below for nested schema](#nestedatt--rule--application--global_ip_range))
+- `group` (Attributes Set) Group (see [below for nested schema](#nestedatt--rule--application--group))
 - `ip` (List of String) IPv4 addresses
 - `ip_range` (Attributes List) A range of IPs. Every IP within the range will be matched (see [below for nested schema](#nestedatt--rule--application--ip_range))
 - `sanctioned_apps_category` (Attributes Set) Sanctioned Cloud Applications - apps that are approved and generally represent an understood and acceptable level of risk in your organization. (see [below for nested schema](#nestedatt--rule--application--sanctioned_apps_category))
 - `subnet` (List of String) Network subnets in CIDR notation
+
+Read-Only:
+
+- `mapped_groups` (Attributes Set) groups matching custom_categories (see [below for nested schema](#nestedatt--rule--application--mapped_groups))
 
 <a id="nestedatt--rule--application--app_category"></a>
 ### Nested Schema for `rule.application.app_category`
@@ -743,6 +754,15 @@ Optional:
 - `name` (String) global_ip_range name
 
 
+<a id="nestedatt--rule--application--group"></a>
+### Nested Schema for `rule.application.group`
+
+Optional:
+
+- `id` (String) Group ID
+- `name` (String) Group name
+
+
 <a id="nestedatt--rule--application--ip_range"></a>
 ### Nested Schema for `rule.application.ip_range`
 
@@ -759,6 +779,15 @@ Optional:
 
 - `id` (String) sanctioned_apps_category ID
 - `name` (String) sanctioned_apps_category name
+
+
+<a id="nestedatt--rule--application--mapped_groups"></a>
+### Nested Schema for `rule.application.mapped_groups`
+
+Optional:
+
+- `id` (String) Mapped group ID
+- `name` (String) Mapped group name
 
 
 
@@ -1169,14 +1198,19 @@ Optional:
 - `app_category` (Attributes Set) (see [below for nested schema](#nestedatt--rule--exceptions--application--app_category))
 - `application` (Attributes Set) Application defined for your account (see [below for nested schema](#nestedatt--rule--exceptions--application--application))
 - `custom_app` (Attributes Set) (see [below for nested schema](#nestedatt--rule--exceptions--application--custom_app))
-- `custom_category` (Attributes Set) (see [below for nested schema](#nestedatt--rule--exceptions--application--custom_category))
+- `custom_category` (Attributes Set, Deprecated) (see [below for nested schema](#nestedatt--rule--exceptions--application--custom_category))
 - `domain` (List of String) Domain names matching criteria for the exception.
 - `fqdn` (List of String) Fully Qualified Domain Names matching criteria for the exception.
 - `global_ip_range` (Attributes Set) Global IP range matching criteria for the exception. (see [below for nested schema](#nestedatt--rule--exceptions--application--global_ip_range))
+- `group` (Attributes Set) Group (see [below for nested schema](#nestedatt--rule--exceptions--application--group))
 - `ip` (List of String) IPv4 address list matching criteria for the exception.
 - `ip_range` (Attributes List) IP range matching criteria for the exception. (see [below for nested schema](#nestedatt--rule--exceptions--application--ip_range))
 - `sanctioned_apps_category` (Attributes Set) (see [below for nested schema](#nestedatt--rule--exceptions--application--sanctioned_apps_category))
 - `subnet` (List of String) Subnets and network ranges matching criteria for the exception.
+
+Read-Only:
+
+- `mapped_groups` (Attributes Set) groups matching custom_categories (see [below for nested schema](#nestedatt--rule--exceptions--application--mapped_groups))
 
 <a id="nestedatt--rule--exceptions--application--app_category"></a>
 ### Nested Schema for `rule.exceptions.application.app_category`
@@ -1223,6 +1257,15 @@ Optional:
 - `name` (String) global_ip_range name
 
 
+<a id="nestedatt--rule--exceptions--application--group"></a>
+### Nested Schema for `rule.exceptions.application.group`
+
+Optional:
+
+- `id` (String) Group ID
+- `name` (String) Group name
+
+
 <a id="nestedatt--rule--exceptions--application--ip_range"></a>
 ### Nested Schema for `rule.exceptions.application.ip_range`
 
@@ -1239,6 +1282,15 @@ Optional:
 
 - `id` (String) sanctioned_apps_category ID
 - `name` (String) sanctioned_apps_category name
+
+
+<a id="nestedatt--rule--exceptions--application--mapped_groups"></a>
+### Nested Schema for `rule.exceptions.application.mapped_groups`
+
+Optional:
+
+- `id` (String) Mapped group ID
+- `name` (String) Mapped group name
 
 
 

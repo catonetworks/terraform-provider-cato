@@ -48,6 +48,9 @@ resource "cato_tls_rule" "TLSi_Phase_1" {
     rule = {
         action                       = "INSPECT"
         application                  = {
+            # On accounts with advanced groups, use group in place of custom_category.
+            # group = [{ name = "Approved Applications" }]
+            # For custom_category, mapped_groups shows the corresponding advanced groups in state.
             custom_category = [
                 {
                     # id   = "12345"
@@ -85,6 +88,9 @@ resource "cato_tls_rule" "TLSi_Phase_2" {
     rule = {
         action                       = "INSPECT"
         application                  = {
+            # On accounts with advanced groups, use group in place of custom_category.
+            # group = [{ name = "Approved Applications" }]
+            # For custom_category, mapped_groups shows the corresponding advanced groups in state.
             custom_category = [
                 {
                     id   = "37294"
@@ -489,18 +495,23 @@ Optional:
 - `application` (Attributes Set) Applications (see [below for nested schema](#nestedatt--rule--application--application))
 - `country` (Attributes Set) Countries (see [below for nested schema](#nestedatt--rule--application--country))
 - `custom_app` (Attributes Set) Custom applications (see [below for nested schema](#nestedatt--rule--application--custom_app))
-- `custom_category` (Attributes Set) Custom categories (see [below for nested schema](#nestedatt--rule--application--custom_category))
+- `custom_category` (Attributes Set, Deprecated) Custom categories (see [below for nested schema](#nestedatt--rule--application--custom_category))
 - `custom_service` (Attributes) Custom service definition (see [below for nested schema](#nestedatt--rule--application--custom_service))
 - `custom_service_ip` (Attributes) Custom service IP definition (see [below for nested schema](#nestedatt--rule--application--custom_service_ip))
 - `domain` (List of String) Domain list
 - `fqdn` (List of String) FQDN list
 - `global_ip_range` (Attributes Set) Global IP ranges (see [below for nested schema](#nestedatt--rule--application--global_ip_range))
+- `group` (Attributes Set) Group (see [below for nested schema](#nestedatt--rule--application--group))
 - `ip` (List of String) IPv4 address list
 - `ip_range` (Attributes List) IP address ranges (see [below for nested schema](#nestedatt--rule--application--ip_range))
 - `remote_asn` (List of String) Remote ASN list
 - `service` (Attributes Set) Services (see [below for nested schema](#nestedatt--rule--application--service))
 - `subnet` (List of String) Subnet list
 - `tls_inspect_category` (String) TLS Inspection category (POPULAR_CLOUD_APPS, SAFE_TO_INSPECT_DOMAINS)
+
+Read-Only:
+
+- `mapped_groups` (Attributes Set) groups matching custom_categories (see [below for nested schema](#nestedatt--rule--application--mapped_groups))
 
 <a id="nestedatt--rule--application--app_category"></a>
 ### Nested Schema for `rule.application.app_category`
@@ -600,6 +611,15 @@ Optional:
 - `name` (String) global_ip_range name
 
 
+<a id="nestedatt--rule--application--group"></a>
+### Nested Schema for `rule.application.group`
+
+Optional:
+
+- `id` (String) Group ID
+- `name` (String) Group name
+
+
 <a id="nestedatt--rule--application--ip_range"></a>
 ### Nested Schema for `rule.application.ip_range`
 
@@ -616,6 +636,15 @@ Optional:
 
 - `id` (String) service ID
 - `name` (String) service name
+
+
+<a id="nestedatt--rule--application--mapped_groups"></a>
+### Nested Schema for `rule.application.mapped_groups`
+
+Optional:
+
+- `id` (String) Mapped group ID
+- `name` (String) Mapped group name
 
 
 

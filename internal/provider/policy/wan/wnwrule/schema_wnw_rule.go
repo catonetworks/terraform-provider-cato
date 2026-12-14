@@ -19,6 +19,7 @@ import (
 
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/planmodifiers"
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/idname"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy/categorygroup"
 	utils "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/utils"
 )
 
@@ -360,7 +361,7 @@ func (r *wanNetworkRuleResource) Schema(_ context.Context, _ resource.SchemaRequ
 							},
 						},
 					},
-					"application": schema.SingleNestedAttribute{
+					"application": categorygroup.ApplicationSchema(schema.SingleNestedAttribute{
 						Description: "Application matching criteria",
 						Optional:    true,
 						Attributes: map[string]schema.Attribute{
@@ -501,7 +502,7 @@ func (r *wanNetworkRuleResource) Schema(_ context.Context, _ resource.SchemaRequ
 								},
 							},
 						},
-					},
+					}),
 					"exceptions": schema.SetNestedAttribute{
 						Description: "The set of exceptions for the rule. Exceptions define when the rule will be ignored and the WAN Network evaluation will continue with the lower priority rules.",
 						Required:    false,
@@ -856,7 +857,7 @@ func (r *wanNetworkRuleResource) Schema(_ context.Context, _ resource.SchemaRequ
 										},
 									},
 								},
-								"application": schema.SingleNestedAttribute{
+								"application": categorygroup.ApplicationSchema(schema.SingleNestedAttribute{
 									Description: "Application matching criteria for the exception.",
 									Optional:    true,
 									Required:    false,
@@ -1013,7 +1014,7 @@ func (r *wanNetworkRuleResource) Schema(_ context.Context, _ resource.SchemaRequ
 											},
 										},
 									},
-								},
+								}),
 							},
 						},
 					},

@@ -49,6 +49,9 @@ resource "cato_if_rule" "block_test_com_for_remote_users" {
       domain = [
         "test.com"
       ]
+      # Optional advanced group. Use either group or custom_category in a destination.
+      # group = [{ name = "Approved Destinations" }]
+      # For custom_category, mapped_groups shows the corresponding advanced groups in state.
     }
     source = {}
     tracking = {
@@ -333,15 +336,20 @@ Optional:
 - `application` (Attributes Set) Applications for the rule (pre-defined) (see [below for nested schema](#nestedatt--rule--destination--application))
 - `country` (Attributes Set) Countries (see [below for nested schema](#nestedatt--rule--destination--country))
 - `custom_app` (Attributes Set) Custom (user-defined) applications (see [below for nested schema](#nestedatt--rule--destination--custom_app))
-- `custom_category` (Attributes Set) Custom Categories – Groups of objects such as predefined and custom applications, predefined and custom services, domains, FQDNs etc. (see [below for nested schema](#nestedatt--rule--destination--custom_category))
+- `custom_category` (Attributes Set, Deprecated) Custom Categories – Groups of objects such as predefined and custom applications, predefined and custom services, domains, FQDNs etc. Conflicts with group in the same destination. On accounts with advanced group mapping, the provider sends the corresponding group and stores the custom category in Terraform state. (see [below for nested schema](#nestedatt--rule--destination--custom_category))
 - `domain` (List of String) A Second-Level Domain (SLD). It matches all Top-Level Domains (TLD), and subdomains that include the Domain. Example: example.com.
 - `fqdn` (List of String) An exact match of the fully qualified domain (FQDN). Example: www.my.example.com.
 - `global_ip_range` (Attributes Set) Globally defined IP range, IP and subnet objects. (see [below for nested schema](#nestedatt--rule--destination--global_ip_range))
+- `group` (Attributes Set) Advanced groups for this destination. Conflicts with custom_category in the same destination. (see [below for nested schema](#nestedatt--rule--destination--group))
 - `ip` (List of String) IPv4 addresses
 - `ip_range` (Attributes List) A range of IPs. Every IP within the range will be matched (see [below for nested schema](#nestedatt--rule--destination--ip_range))
 - `remote_asn` (List of String) Remote Autonomous System Number (ASN)
 - `sanctioned_apps_category` (Attributes Set) Sanctioned Cloud Applications - apps that are approved and generally represent an understood and acceptable level of risk in your organization. (see [below for nested schema](#nestedatt--rule--destination--sanctioned_apps_category))
 - `subnet` (List of String) Network subnets in CIDR notation
+
+Read-Only:
+
+- `mapped_groups` (Attributes Set) groups matching custom_categories (see [below for nested schema](#nestedatt--rule--destination--mapped_groups))
 
 <a id="nestedatt--rule--destination--app_category"></a>
 ### Nested Schema for `rule.destination.app_category`
@@ -397,6 +405,15 @@ Optional:
 - `name` (String) Global IP range name
 
 
+<a id="nestedatt--rule--destination--group"></a>
+### Nested Schema for `rule.destination.group`
+
+Optional:
+
+- `id` (String) Group ID
+- `name` (String) Group name
+
+
 <a id="nestedatt--rule--destination--ip_range"></a>
 ### Nested Schema for `rule.destination.ip_range`
 
@@ -413,6 +430,15 @@ Optional:
 
 - `id` (String) Sanctioned apps category ID
 - `name` (String) Sanctioned apps category name
+
+
+<a id="nestedatt--rule--destination--mapped_groups"></a>
+### Nested Schema for `rule.destination.mapped_groups`
+
+Optional:
+
+- `id` (String) Mapped group ID
+- `name` (String) Mapped group name
 
 
 
@@ -666,15 +692,20 @@ Optional:
 - `application` (Attributes Set) Applications for the rule (pre-defined) (see [below for nested schema](#nestedatt--rule--exceptions--destination--application))
 - `country` (Attributes Set) Source country traffic matching criteria. Logical ‘OR’ is applied within the criteria set. Logical ‘AND’ is applied between criteria sets. (see [below for nested schema](#nestedatt--rule--exceptions--destination--country))
 - `custom_app` (Attributes Set) Custom (user-defined) applications (see [below for nested schema](#nestedatt--rule--exceptions--destination--custom_app))
-- `custom_category` (Attributes Set) Custom Categories – Groups of objects such as predefined and custom applications, predefined and custom services, domains, FQDNs etc. (see [below for nested schema](#nestedatt--rule--exceptions--destination--custom_category))
+- `custom_category` (Attributes Set, Deprecated) Custom Categories – Groups of objects such as predefined and custom applications, predefined and custom services, domains, FQDNs etc. Conflicts with group in the same destination. On accounts with advanced group mapping, the provider sends the corresponding group and stores the custom category in Terraform state. (see [below for nested schema](#nestedatt--rule--exceptions--destination--custom_category))
 - `domain` (List of String) A Second-Level Domain (SLD). It matches all Top-Level Domains (TLD), and subdomains that include the Domain. Example: example.com.
 - `fqdn` (List of String) An exact match of the fully qualified domain (FQDN). Example: www.my.example.com.
 - `global_ip_range` (Attributes Set) Globally defined IP range, IP and subnet objects. (see [below for nested schema](#nestedatt--rule--exceptions--destination--global_ip_range))
+- `group` (Attributes Set) Advanced groups for this destination. Conflicts with custom_category in the same destination. (see [below for nested schema](#nestedatt--rule--exceptions--destination--group))
 - `ip` (List of String) IPv4 addresses
 - `ip_range` (Attributes List) A range of IPs. Every IP within the range will be matched (see [below for nested schema](#nestedatt--rule--exceptions--destination--ip_range))
 - `remote_asn` (List of String)
 - `sanctioned_apps_category` (Attributes Set) Sanctioned Cloud Applications - apps that are approved and generally represent an understood and acceptable level of risk in your organization. (see [below for nested schema](#nestedatt--rule--exceptions--destination--sanctioned_apps_category))
 - `subnet` (List of String) Network subnets in CIDR notation
+
+Read-Only:
+
+- `mapped_groups` (Attributes Set) groups matching custom_categories (see [below for nested schema](#nestedatt--rule--exceptions--destination--mapped_groups))
 
 <a id="nestedatt--rule--exceptions--destination--app_category"></a>
 ### Nested Schema for `rule.exceptions.destination.app_category`
@@ -730,6 +761,15 @@ Optional:
 - `name` (String) Global IP Range name
 
 
+<a id="nestedatt--rule--exceptions--destination--group"></a>
+### Nested Schema for `rule.exceptions.destination.group`
+
+Optional:
+
+- `id` (String) Group ID
+- `name` (String) Group name
+
+
 <a id="nestedatt--rule--exceptions--destination--ip_range"></a>
 ### Nested Schema for `rule.exceptions.destination.ip_range`
 
@@ -746,6 +786,15 @@ Optional:
 
 - `id` (String) Sanctioned Apps Category ID
 - `name` (String) Sanctioned Apps Category name
+
+
+<a id="nestedatt--rule--exceptions--destination--mapped_groups"></a>
+### Nested Schema for `rule.exceptions.destination.mapped_groups`
+
+Optional:
+
+- `id` (String) Mapped group ID
+- `name` (String) Mapped group name
 
 
 

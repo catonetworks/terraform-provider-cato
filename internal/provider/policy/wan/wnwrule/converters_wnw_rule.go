@@ -18,6 +18,7 @@ import (
 	customservice "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/customservice"
 	idname "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/idname"
 	iprange "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/iprange"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy/categorygroup"
 	policyrule "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policyrule"
 	portrange "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/portrange"
 	utils "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/utils"
@@ -27,8 +28,10 @@ import (
 // diagnostic data as well as cato API data used to either create or update WAN Network entries
 //
 //nolint:gocyclo,funlen
-func hydrateWanNetworkRuleAPI(ctx context.Context, plan Rule) (hydrateWanNetworkAPITypes, diag.Diagnostics) {
-	diags := []diag.Diagnostic{}
+func hydrateWanNetworkRuleAPI(
+	ctx context.Context, plan Rule, prior types.Object, mapping categorygroup.Mapping,
+) (hydrateWanNetworkAPITypes, diag.Diagnostics) {
+	var diags diag.Diagnostics
 
 	hydrateAPIReturn := hydrateWanNetworkAPITypes{}
 	hydrateAPIReturn.create = cato_models.WanNetworkAddRuleInput{}
@@ -744,28 +747,12 @@ func hydrateWanNetworkRuleAPI(ctx context.Context, plan Rule) (hydrateWanNetwork
 			}
 
 			// setting application custom category
-			if !applicationInput.CustomCategory.IsNull() {
-				elementsApplicationCustomCategoryInput := make([]types.Object, 0, len(applicationInput.CustomCategory.Elements()))
-				diags = append(diags, applicationInput.CustomCategory.ElementsAs(ctx, &elementsApplicationCustomCategoryInput, false)...)
-
-				var itemApplicationCustomCategoryInput PolicyPolicyWanNetworkPolicyRulesRuleApplicationCustomCategory
-				for _, item := range elementsApplicationCustomCategoryInput {
-					diags = append(diags, item.As(ctx, &itemApplicationCustomCategoryInput, basetypes.ObjectAsOptions{})...)
-
-					ObjectRefOutput, err := utils.TransformObjectRefInput(itemApplicationCustomCategoryInput)
-					if err != nil {
-						tflog.Error(ctx, err.Error())
-					}
-
-					ruleApplicationInput.CustomCategory = append(ruleApplicationInput.CustomCategory, &cato_models.CustomCategoryRefInput{
-						By:    cato_models.ObjectRefBy(ObjectRefOutput.By),
-						Input: ObjectRefOutput.Input,
-					})
-				}
-				ruleApplicationUpdateInput.CustomCategory = ruleApplicationInput.CustomCategory
-			} else {
-				ruleApplicationUpdateInput.CustomCategory = make([]*cato_models.CustomCategoryRefInput, 0)
-			}
+			ruleApplicationInput.CustomCategory, ruleApplicationInput.Group = mapping.MutationReferences(
+				ctx, applicationInput.CustomCategory, applicationInput.Group,
+				categorygroup.Application(prior), "rule.application.custom_category", &diags,
+			)
+			ruleApplicationUpdateInput.CustomCategory = ruleApplicationInput.CustomCategory
+			ruleApplicationUpdateInput.Group = ruleApplicationInput.Group
 
 			// setting application service
 			if !applicationInput.Service.IsNull() {
@@ -1602,31 +1589,14 @@ func hydrateWanNetworkRuleAPI(ctx context.Context, plan Rule) (hydrateWanNetwork
 					}
 
 					// setting application custom category
-					if !exceptionApplicationInput.CustomCategory.IsNull() {
-						elementsApplicationCustomCategoryInput := make([]types.Object, 0, len(exceptionApplicationInput.CustomCategory.Elements()))
-						diags = append(diags, exceptionApplicationInput.CustomCategory.ElementsAs(ctx, &elementsApplicationCustomCategoryInput, false)...)
-
-						var itemApplicationCustomCategoryInput PolicyPolicyWanNetworkPolicyRulesRuleApplicationCustomCategory
-						for _, item := range elementsApplicationCustomCategoryInput {
-							diags = append(diags, item.As(ctx, &itemApplicationCustomCategoryInput, basetypes.ObjectAsOptions{})...)
-
-							ObjectRefOutput, err := utils.TransformObjectRefInput(itemApplicationCustomCategoryInput)
-							if err != nil {
-								tflog.Error(ctx, err.Error())
-							}
-
-							exceptionAddInput.Application.CustomCategory = append(
-								exceptionAddInput.Application.CustomCategory,
-								&cato_models.CustomCategoryRefInput{
-									By:    cato_models.ObjectRefBy(ObjectRefOutput.By),
-									Input: ObjectRefOutput.Input,
-								},
-							)
-						}
-						exceptionUpdateInput.Application.CustomCategory = exceptionAddInput.Application.CustomCategory
-					} else {
-						exceptionUpdateInput.Application.CustomCategory = make([]*cato_models.CustomCategoryRefInput, 0)
-					}
+					categories, groups := mapping.MutationReferences(
+						ctx, exceptionApplicationInput.CustomCategory, exceptionApplicationInput.Group,
+						types.Object{}, "rule.exceptions.application.custom_category", &diags,
+					)
+					exceptionAddInput.Application.CustomCategory = categories
+					exceptionAddInput.Application.Group = groups
+					exceptionUpdateInput.Application.CustomCategory = exceptionAddInput.Application.CustomCategory
+					exceptionUpdateInput.Application.Group = exceptionAddInput.Application.Group
 
 					// setting application service
 					if !exceptionApplicationInput.Service.IsNull() {
@@ -1918,6 +1888,15 @@ func hydrateWanNetworkRuleAPI(ctx context.Context, plan Rule) (hydrateWanNetwork
 		rootUpdateRule.RouteType = (*cato_models.WanNetworkRuleRouteType)(ruleInput.RouteType.ValueStringPointer())
 	}
 
+	if rootUpdateRule.Application == nil && categorygroup.Application(plan.Rule).IsNull() {
+		categories, groups := mapping.MutationReferences(
+			ctx, types.Set{}, types.Set{}, categorygroup.Application(prior), "rule.application.custom_category", &diags,
+		)
+		if categories != nil || groups != nil {
+			rootUpdateRule.Application = &cato_models.WanNetworkRuleApplicationUpdateInput{CustomCategory: categories, Group: groups}
+		}
+	}
+
 	hydrateAPIReturn.create.Rule = rootAddRule
 	hydrateAPIReturn.update.Rule = rootUpdateRule
 
@@ -1929,6 +1908,7 @@ func hydrateWanNetworkRuleState(
 	ctx context.Context,
 	state Rule,
 	currentRule *cato_go_sdk.WanNetworkPolicy_Policy_WanNetwork_Policy_Rules_Rule,
+	mapping categorygroup.Mapping,
 ) (PolicyPolicyWanNetworkPolicyRulesRule, diag.Diagnostics) {
 	ruleInput := PolicyPolicyWanNetworkPolicyRulesRule{}
 	diags := make(diag.Diagnostics, 0)
@@ -2023,8 +2003,9 @@ func hydrateWanNetworkRuleState(
 	// /// /// /// /// end Rule -> Destination // /// /// /// /// /
 
 	// /// /// /// / Rule -> Application // /// /// /// /// /
-	curRuleApplicationObj, diagstmp := types.ObjectValue(
-		WanNetworkApplicationAttrTypes,
+	curRuleApplicationObj, diagstmp := mapping.ApplicationState(
+		ctx, WanNetworkApplicationAttrTypes, categorygroup.Application(state.Rule),
+		idname.ParseIDNameSet(ctx, currentRule.Application.Group, &diags),
 		map[string]attr.Value{
 			"application":     idname.ParseIDNameSet(ctx, currentRule.Application.Application, &diags),
 			"custom_app":      idname.ParseIDNameSet(ctx, currentRule.Application.CustomApp, &diags),
@@ -2129,8 +2110,9 @@ func hydrateWanNetworkRuleState(
 			diags = append(diags, diagstmp...)
 
 			// // /// /// /// / Rule -> Exceptions -> Application // /// /// /// /// /
-			curExceptionApplicationObj, diagstmp := types.ObjectValue(
-				WanNetworkExceptionApplicationAttrTypes,
+			curExceptionApplicationObj, diagstmp := mapping.ApplicationState(
+				ctx, WanNetworkExceptionApplicationAttrTypes, categorygroup.ExceptionApplication(state.Rule, ruleException.Name),
+				idname.ParseIDNameSet(ctx, ruleException.Application.Group, &diags),
 				map[string]attr.Value{
 					"application":     idname.ParseIDNameSet(ctx, ruleException.Application.Application, &diags),
 					"custom_app":      idname.ParseIDNameSet(ctx, ruleException.Application.CustomApp, &diags),
@@ -2591,17 +2573,4 @@ func convertDeleteInput(
 		ID: ruleID,
 	}
 	return resultRemoveInput
-}
-
-// convertReadValues converts between the Terraform model and SDK values.
-func convertReadValues(
-	ctx context.Context,
-	state Rule,
-	priorDiags *diag.Diagnostics,
-) (resultRule PolicyPolicyWanNetworkPolicyRulesRule) {
-	diags := *priorDiags
-	defer func() { *priorDiags = diags }()
-	resultRule = PolicyPolicyWanNetworkPolicyRulesRule{}
-	diags = state.Rule.As(ctx, &resultRule, basetypes.ObjectAsOptions{})
-	return resultRule
 }

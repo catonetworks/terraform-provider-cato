@@ -6,12 +6,15 @@ import (
 
 	cato_go_sdk "github.com/catonetworks/cato-go-sdk"
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	path "github.com/hashicorp/terraform-plugin-framework/path"
 	resource "github.com/hashicorp/terraform-plugin-framework/resource"
 	types "github.com/hashicorp/terraform-plugin-framework/types"
 	tflog "github.com/hashicorp/terraform-plugin-log/tflog"
 
 	catoclient "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/catoclient"
+	sharedpolicy "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy/categorygroup"
 	utils "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/utils"
 )
 
@@ -50,7 +53,6 @@ func (r *wanNetworkRuleResource) ImportState(
 	resource.ImportStatePassthroughID(ctx, path.Root("rule").AtName("id"), req, resp)
 }
 
-//nolint:funlen
 func (r *wanNetworkRuleResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan Rule
 	diags := req.Plan.Get(ctx, &plan)
@@ -59,8 +61,8 @@ func (r *wanNetworkRuleResource) Create(ctx context.Context, req resource.Create
 		return
 	}
 
-	input, diags := hydrateWanNetworkRuleAPI(ctx, plan)
-	resp.Diagnostics.Append(diags...)
+	prior := types.Object{}
+	input, mapping := r.prepareMutation(ctx, plan, prior, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -105,37 +107,14 @@ func (r *wanNetworkRuleResource) Create(ctx context.Context, req resource.Create
 		return
 	}
 
-	// Read rule and hydrate response to state
-	body, err := r.resourceAPI().WanNetworkPolicy(ctx, r.client.AccountId)
-	if err != nil {
-		resp.Diagnostics.AddError(
-			"Catov2 API WanNetworkPolicy error",
-			err.Error(),
-		)
+	effectiveRuleID := createRuleResponse.GetPolicy().GetWanNetwork().GetAddRule().GetRule().GetRule().GetID()
+	currentRule := r.readAppliedRule(ctx, effectiveRuleID, &resp.Diagnostics)
+	if currentRule == nil {
 		return
 	}
 
-	ruleList := body.GetPolicy().WanNetwork.Policy.Rules
-	currentRule := &cato_go_sdk.WanNetworkPolicy_Policy_WanNetwork_Policy_Rules_Rule{}
-	// Get current rule from response by ID
-	if createRuleResponse.Policy.WanNetwork.AddRule.Rule != nil {
-		createdRuleID := createRuleResponse.Policy.WanNetwork.AddRule.Rule.GetRule().ID
-		for _, ruleListItem := range ruleList {
-			if ruleListItem.GetRule().ID == createdRuleID {
-				currentRule = ruleListItem.GetRule()
-				resp.State.SetAttribute(
-					ctx,
-					path.Root("rule").AtName("id"),
-					ruleListItem.GetRule().ID)
-				break
-			}
-		}
-	}
-	tflog.Warn(ctx, "TFLOG_WARN_WAN_createRule.readResponse", map[string]interface{}{
-		"OUTPUT": utils.InterfaceToJSONString(currentRule),
-	})
 	// Hydrate ruleInput from api response
-	ruleInputRead, hydrateDiags := hydrateWanNetworkRuleState(ctx, plan, currentRule)
+	ruleInputRead, hydrateDiags := hydrateWanNetworkRuleState(ctx, plan, currentRule, mapping)
 	resp.Diagnostics.Append(hydrateDiags...)
 	convertCreateInput(currentRule, &ruleInputRead)
 	tflog.Info(ctx, "ruleInputRead - "+fmt.Sprintf("%v", ruleInputRead))
@@ -174,45 +153,25 @@ func (r *wanNetworkRuleResource) Read(ctx context.Context, req resource.ReadRequ
 		return
 	}
 
-	// Extract rule ID from state
-	var ruleID string
-	if !state.Rule.IsNull() && !state.Rule.IsUnknown() {
-		rule := convertReadValues(ctx, state, &diags)
-		if diags.HasError() {
-			// If conversion fails, try to extract just the ID from the state
-			tflog.Debug(ctx, "Failed to convert full state to struct, attempting to extract ID only")
-			// Clear the diagnostics as we'll handle this differently
-			resp.Diagnostics = resp.Diagnostics[:0]
-
-			// Try to extract ID directly from the state
-			ruleAttrs := state.Rule.Attributes()
-			if idValue, ok := ruleAttrs["id"]; ok && !idValue.IsNull() {
-				ruleID = idValue.(types.String).ValueString()
-			} else {
-				resp.Diagnostics.AddError(
-					"Unable to extract rule ID from state",
-					"Could not find rule ID in state during import",
-				)
-				return
-			}
-		} else {
-			ruleID = rule.ID.ValueString()
-		}
-	} else {
-		resp.Diagnostics.AddError(
-			"Invalid state",
-			"Rule state is null or unknown",
-		)
+	id, _ := state.Rule.Attributes()["id"].(types.String)
+	ruleID := id.ValueString()
+	if ruleID == "" {
+		resp.Diagnostics.AddError("Invalid rule state", "The rule ID is missing from Terraform state.")
+		return
+	}
+	policy := body.GetPolicy().GetWanNetwork()
+	if policy == nil {
+		resp.Diagnostics.AddError("Cannot read WAN Network rule", "The API response did not contain the policy.")
 		return
 	}
 
 	// Find the rule in the policy
-	ruleList := body.GetPolicy().WanNetwork.Policy.Rules
+	ruleList := policy.GetPolicy().GetRules()
 	ruleExist := false
 	var currentRule *cato_go_sdk.WanNetworkPolicy_Policy_WanNetwork_Policy_Rules_Rule
 	for _, ruleListItem := range ruleList {
 		rule := ruleListItem.GetRule()
-		if rule.ID == ruleID {
+		if rule.GetID() == ruleID {
 			ruleExist = true
 			currentRule = rule
 			break
@@ -231,7 +190,13 @@ func (r *wanNetworkRuleResource) Read(ctx context.Context, req resource.ReadRequ
 	})
 
 	// Hydrate the state from the API response
-	ruleInput, hydrateDiags := hydrateWanNetworkRuleState(ctx, state, currentRule)
+	mapping := categorygroup.ForRead(
+		ctx, r.resourceAPI(), r.client.AccountId, state.Rule, &resp.Diagnostics,
+	)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	ruleInput, hydrateDiags := hydrateWanNetworkRuleState(ctx, state, currentRule, mapping)
 	resp.Diagnostics.Append(hydrateDiags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -256,15 +221,15 @@ func (r *wanNetworkRuleResource) Read(ctx context.Context, req resource.ReadRequ
 }
 
 func (r *wanNetworkRuleResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan Rule
-	diags := req.Plan.Get(ctx, &plan)
-	resp.Diagnostics.Append(diags...)
+	var plan, previous Rule
+	var diags diag.Diagnostics
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &previous)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-
-	input, diags := hydrateWanNetworkRuleAPI(ctx, plan)
-	resp.Diagnostics.Append(diags...)
+	prior := previous.Rule
+	input, mapping := r.prepareMutation(ctx, plan, prior, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -272,6 +237,11 @@ func (r *wanNetworkRuleResource) Update(ctx context.Context, req resource.Update
 	// Extract rule ID from plan
 	updateInput := convertUpdateInput(ctx, plan, &diags, input, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if updateInput.ID == "" {
+		resp.Diagnostics.AddError("Cannot update policy rule", "The rule ID is missing from the plan.")
 		return
 	}
 
@@ -292,13 +262,9 @@ func (r *wanNetworkRuleResource) Update(ctx context.Context, req resource.Update
 		"OUTPUT": utils.InterfaceToJSONString(updateRuleResponse),
 	})
 
-	if updateRuleResponse.Policy.WanNetwork.UpdateRule.Status != cato_models.PolicyMutationStatusSuccess {
-		for _, item := range updateRuleResponse.Policy.WanNetwork.UpdateRule.GetErrors() {
-			resp.Diagnostics.AddError(
-				"API Error Updating Resource",
-				fmt.Sprintf("%s : %s", *item.ErrorCode, *item.ErrorMessage),
-			)
-		}
+	resultUpdate := updateRuleResponse.GetPolicy().GetWanNetwork().GetUpdateRule()
+	if err := sharedpolicy.MutationResult(resultUpdate.GetStatus(), resultUpdate.GetErrors()); err != nil {
+		resp.Diagnostics.AddError("Cannot update policy rule", err.Error())
 		return
 	}
 
@@ -313,31 +279,13 @@ func (r *wanNetworkRuleResource) Update(ctx context.Context, req resource.Update
 		return
 	}
 
-	// Read rule and hydrate response to state
-	body, err := r.resourceAPI().WanNetworkPolicy(ctx, r.client.AccountId)
-	if err != nil {
-		resp.Diagnostics.AddError(
-			"Catov2 API WanNetworkPolicy error",
-			err.Error(),
-		)
+	currentRule := r.readAppliedRule(ctx, updateInput.ID, &resp.Diagnostics)
+	if currentRule == nil {
 		return
 	}
 
-	ruleList := body.GetPolicy().WanNetwork.Policy.Rules
-	currentRule := &cato_go_sdk.WanNetworkPolicy_Policy_WanNetwork_Policy_Rules_Rule{}
-	// Get current rule from response by ID
-	for _, ruleListItem := range ruleList {
-		if ruleListItem.GetRule().ID == updateRuleResponse.GetPolicy().GetWanNetwork().GetUpdateRule().Rule.GetRule().ID {
-			currentRule = ruleListItem.GetRule()
-			break
-		}
-	}
-	tflog.Warn(ctx, "TFLOG_WARN_WAN_updateRule.readResponse", map[string]interface{}{
-		"OUTPUT": utils.InterfaceToJSONString(currentRule),
-	})
-
 	// Hydrate ruleInput from api response
-	ruleInputRead, hydrateDiags := hydrateWanNetworkRuleState(ctx, plan, currentRule)
+	ruleInputRead, hydrateDiags := hydrateWanNetworkRuleState(ctx, plan, currentRule, mapping)
 	resp.Diagnostics.Append(hydrateDiags...)
 	ruleObject := convertUpdateInput2(ctx, plan, &diags, currentRule, &ruleInputRead)
 	resp.Diagnostics.Append(diags...)
@@ -392,4 +340,46 @@ func (r *wanNetworkRuleResource) Delete(ctx context.Context, req resource.Delete
 		)
 		return
 	}
+}
+
+func (r *wanNetworkRuleResource) prepareMutation(
+	ctx context.Context,
+	plan Rule,
+	prior types.Object,
+	diags *diag.Diagnostics,
+) (hydrateWanNetworkAPITypes, categorygroup.Mapping) {
+	mapping := categorygroup.ForMutation(ctx, r.resourceAPI(), r.client.AccountId, plan.Rule, prior, diags)
+	if diags.HasError() {
+		return hydrateWanNetworkAPITypes{}, nil
+	}
+	input, inputDiags := hydrateWanNetworkRuleAPI(ctx, plan, prior, mapping)
+	diags.Append(inputDiags...)
+	return input, mapping
+}
+
+func (r *wanNetworkRuleResource) readAppliedRule(
+	ctx context.Context, ruleID string, diags *diag.Diagnostics,
+) *cato_go_sdk.WanNetworkPolicy_Policy_WanNetwork_Policy_Rules_Rule {
+	if ruleID == "" {
+		diags.AddError("Cannot read applied WAN Network rule", "The API did not return a rule ID.")
+		return nil
+	}
+	var body *cato_go_sdk.WanNetworkPolicy
+	err := sharedpolicy.WithTransientReadRetry(ctx, "WanNetworkPolicy post-mutation read", func() error {
+		var err error
+		body, err = r.resourceAPI().WanNetworkPolicy(ctx, r.client.AccountId)
+		return err
+	})
+	if err != nil {
+		diags.AddError("Catov2 API WanNetworkPolicy error", err.Error())
+		return nil
+	}
+	for _, item := range body.GetPolicy().GetWanNetwork().GetPolicy().GetRules() {
+		rule := item.GetRule()
+		if rule.GetID() == ruleID {
+			return rule
+		}
+	}
+	diags.AddError("Cannot read applied WAN Network rule", fmt.Sprintf("Rule %q was missing from the policy after publish.", ruleID))
+	return nil
 }

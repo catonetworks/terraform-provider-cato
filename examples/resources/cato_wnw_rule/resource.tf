@@ -97,6 +97,9 @@ resource "cato_wnw_rule" "kitchen_sink" {
                     name = "Test Custom App"
                 },
             ]
+            # On accounts with advanced groups, use group in place of custom_category.
+            # group = [{ name = "Approved Applications" }]
+            # For custom_category, mapped_groups shows the corresponding advanced groups in state.
             custom_category   = [
                 {
                     # id   = "27782"
@@ -252,6 +255,9 @@ resource "cato_wnw_rule" "kitchen_sink" {
                             name = "Test Custom App"
                         },
                     ]
+                    # On accounts with advanced groups, use group in place of custom_category.
+                    # group = [{ name = "Approved Applications" }]
+                    # For custom_category, mapped_groups shows the corresponding advanced groups in state.
                     custom_category   = [
                         {
                             # id   = "27782"
