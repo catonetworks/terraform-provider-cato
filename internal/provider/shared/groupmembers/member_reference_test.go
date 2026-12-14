@@ -8,7 +8,14 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/stretchr/testify/require"
+
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/utils"
 )
+
+func TestSupportedMemberTypesMatchesSDK(t *testing.T) {
+	t.Parallel()
+	require.ElementsMatch(t, utils.ToStrings(cato_models.AllGroupMemberRefType), SupportedMemberTypes())
+}
 
 func TestContentMemberEnumSerialization(t *testing.T) {
 	t.Parallel()

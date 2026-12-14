@@ -10,19 +10,10 @@ import (
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/utils"
 )
 
-const (
-	domainMemberType cato_models.GroupMemberRefType = "DOMAIN"
-	fqdnMemberType   cato_models.GroupMemberRefType = "FQDN"
-)
-
 func SupportedMemberTypes() []string {
-	// The public groups schema includes these values. SDK v1.2.0 predates them,
-	// but its string-backed enum supports them in GraphQL requests and responses.
-	memberTypes := append(utils.ToStrings(cato_models.AllGroupMemberRefType),
-		"APPLICATION", "APPLICATION_CATEGORY", "CUSTOM_APPLICATION", string(domainMemberType), string(fqdnMemberType), "SERVICE",
-	)
+	memberTypes := utils.ToStrings(cato_models.AllGroupMemberRefType)
 	slices.Sort(memberTypes)
-	return slices.Compact(memberTypes)
+	return memberTypes
 }
 
 func MemberTypeDescription() string {
@@ -34,11 +25,11 @@ func MemberTypeDescription() string {
 func MemberReference(member Member, diagnostics *diag.Diagnostics) *cato_models.GroupMemberRefTypedInput {
 	memberType := cato_models.GroupMemberRefType(member.Type.ValueString())
 	switch {
-	case memberType != domainMemberType && memberType != fqdnMemberType && member.ID.ValueString() != "":
+	case memberType != cato_models.GroupMemberRefTypeDomain && memberType != cato_models.GroupMemberRefTypeFqdn && member.ID.ValueString() != "":
 		return &cato_models.GroupMemberRefTypedInput{Type: memberType, By: cato_models.ObjectRefByID, Input: member.ID.ValueString()}
 	case member.Name.ValueString() != "":
 		return &cato_models.GroupMemberRefTypedInput{Type: memberType, By: cato_models.ObjectRefByName, Input: member.Name.ValueString()}
-	case memberType == domainMemberType || memberType == fqdnMemberType:
+	case memberType == cato_models.GroupMemberRefTypeDomain || memberType == cato_models.GroupMemberRefTypeFqdn:
 		diagnostics.AddError("Invalid member configuration", "DOMAIN and FQDN members require a value in 'name'.")
 	default:
 		diagnostics.AddError("Invalid member configuration", "Each member must specify either 'id' or 'name'")
