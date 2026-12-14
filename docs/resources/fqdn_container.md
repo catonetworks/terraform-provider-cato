@@ -60,13 +60,10 @@ resource "cato_fqdn_container" "example" {
 
 Required:
 
+- `notifications` (Attributes) Exactly one destination type must contain references. Use [] for the other types. (see [below for nested schema](#nestedatt--sync_data--notifications))
 - `time_interval` (Number) Positive synchronization interval
 - `time_unit` (String) HOUR or DAY
 - `url` (String) HTTPS source URL without user credentials or fragments.
-
-Optional:
-
-- `notifications` (Attributes) Sync-status notification destinations. The Cato API requires at least one destination for a URL-synced container; set any combination of mailing_list/subscription_group/webhook (at least one must be non-empty). (see [below for nested schema](#nestedatt--sync_data--notifications))
 
 <a id="nestedatt--sync_data--notifications"></a>
 ### Nested Schema for `sync_data.notifications`

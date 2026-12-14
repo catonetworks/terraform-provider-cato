@@ -430,7 +430,7 @@ func (r *lanInterfaceResource) Delete(ctx context.Context, req resource.DeleteRe
 				reservedInterface = true
 			}
 		}
-		tflog.Debug(ctx, "Checking for reservedInterface of LAN on socket, if reservedInterface, gracefully failing deleting resource from state.", map[string]interface{}{
+		tflog.Debug(ctx, "Reserved LAN interface: removing resource from state", map[string]interface{}{
 			"isReservedInterface": utils.InterfaceToJSONString(reservedInterface),
 			"InterfaceId":         utils.InterfaceToJSONString(cato_models.SocketInterfaceIDEnum(state.InterfaceID.ValueString())),
 			"SiteId":              utils.InterfaceToJSONString(state.SiteID.ValueString()),
@@ -447,11 +447,8 @@ func (r *lanInterfaceResource) Delete(ctx context.Context, req resource.DeleteRe
 
 //nolint:gocyclo,funlen
 func (r *lanInterfaceResource) hydrateLanInterfaceState(ctx context.Context, state *LanInterface) (LanInterface, error) {
-	// Capture whether the practitioner actually configured a translated_subnet
-	// BEFORE any hydration overwrites it. The Cato API auto-assigns the site
-	// native range as a VLAN-trunk interface's translated subnet even when none
-	// was requested; we must not surface that server artifact (see
-	// resolveTranslatedSubnetState).
+	// Preserve explicit identity translations while allowing an implicit
+	// identity translation to hydrate as null.
 	userConfiguredTranslatedSubnet := !state.TranslatedSubnet.IsNull() &&
 		!state.TranslatedSubnet.IsUnknown() &&
 		state.TranslatedSubnet.ValueString() != ""

@@ -98,7 +98,9 @@ func (c *sdkClient) SiteUpdateSocketInterface(
 	interceptors ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.SiteUpdateSocketInterface, error) {
 	call := func() (*cato_go_sdk.SiteUpdateSocketInterface, error) {
-		return c.resource.client.Catov2.SiteUpdateSocketInterface(ctx, siteID, socketInterfaceID, updateSocketInterfaceInput, accountID, interceptors...)
+		return c.resource.client.Catov2.SiteUpdateSocketInterface(
+			ctx, siteID, socketInterfaceID, updateSocketInterfaceInput, accountID, interceptors...,
+		)
 	}
 	response, err := call()
 	if err != nil && updateSocketInterfaceInput.Lan != nil && updateSocketInterfaceInput.Lan.TranslatedSubnet == nil &&

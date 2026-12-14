@@ -84,14 +84,16 @@ func TestResolveTranslatedSubnetState(t *testing.T) {
 		wantNull            bool
 		wantValue           string
 	}{
-		// The core regression: the API auto-assigned the site native range as a
-		// VLAN-trunk interface's translated subnet, but the practitioner
-		// configured none. Must be dropped to null so Terraform does not report
-		// "Provider produced inconsistent result after apply".
-		"api_autoassigned_not_configured": {
+		// A computed API value must also hydrate after import, before config exists.
+		"computed_api_translation_preserved": {
 			apiTranslatedSubnet: "10.200.35.0/24",
 			subnet:              "10.203.35.0/24",
 			userConfigured:      false,
+			wantValue:           "10.200.35.0/24",
+		},
+		"implicit_identity_is_null": {
+			apiTranslatedSubnet: "10.30.30.0/24",
+			subnet:              "10.30.30.0/24",
 			wantNull:            true,
 		},
 		"api_empty_not_configured": {
