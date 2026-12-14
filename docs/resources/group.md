@@ -3,12 +3,12 @@
 page_title: "cato_group Resource - terraform-provider-cato"
 subcategory: ""
 description: |-
-  The cato_group resource contains the configuration parameters necessary to manage a group. Groups can contain various member types including sites, hosts, network ranges, and more. Documentation for the underlying API used in this resource can be found at mutation.groups.createGroup() https://api.catonetworks.com/documentation/#mutation-groups.createGroup.
+  The cato_group resource creates and manages an Advanced Group. Groups can contain various member types including sites, hosts, network ranges, and more. Documentation for the underlying API used in this resource can be found at mutation.groups.createGroup() https://api.catonetworks.com/documentation/#mutation-groups.createGroup.
 ---
 
 # cato_group (Resource)
 
-The `cato_group` resource contains the configuration parameters necessary to manage a group. Groups can contain various member types including sites, hosts, network ranges, and more. Documentation for the underlying API used in this resource can be found at [mutation.groups.createGroup()](https://api.catonetworks.com/documentation/#mutation-groups.createGroup).
+The `cato_group` resource creates and manages an Advanced Group. Groups can contain various member types including sites, hosts, network ranges, and more. Documentation for the underlying API used in this resource can be found at [mutation.groups.createGroup()](https://api.catonetworks.com/documentation/#mutation-groups.createGroup).
 
 ## Example Usage
 
@@ -49,6 +49,13 @@ resource "cato_group" "group_by_name" {
       name = "X1600 Site:LAN Subnet"
       type = "SITE_NETWORK_SUBNET"
     },
+    # Optional content members for accounts with Advanced Group content enabled.
+    # { type = "DOMAIN", name = "example.com" },
+    # { type = "FQDN", name = "api.example.com" },
+    # { type = "APPLICATION", id = "zoom" },
+    # { type = "APPLICATION_CATEGORY", id = "business_systems" },
+    # { type = "CUSTOM_APPLICATION", id = "custom-application-id" },
+    # { type = "SERVICE", id = "ftp" },
   ]
 }
 
@@ -91,7 +98,7 @@ resource "cato_group" "group_by_id" {
 
 ### Required
 
-- `members` (Attributes Set) List of group members. Each member has 'name', 'id', and 'type' fields. You can specify either 'name' or 'id' when creating/updating; both will be populated in state. At least one member is required. (see [below for nested schema](#nestedatt--members))
+- `members` (Attributes Set) List of group members. Each member has 'name', 'id', and 'type' fields. Use 'name' for DOMAIN and FQDN members. Other member types accept 'name' or 'id'. The API populates both fields in state. Content member types require account support. At least one member is required. (see [below for nested schema](#nestedatt--members))
 - `name` (String) Group name
 
 ### Optional
@@ -107,7 +114,7 @@ resource "cato_group" "group_by_id" {
 
 Required:
 
-- `type` (String) Member type: DEVICE, FLOATING_SUBNET, GLOBAL_IP_RANGE, HOST, NETWORK_INTERFACE, SITE, SITE_NETWORK_SUBNET, VLAN
+- `type` (String) Member type: APPLICATION, APPLICATION_CATEGORY, CUSTOM_APPLICATION, DEVICE, DOMAIN, FLOATING_SUBNET, FQDN, GLOBAL_IP_RANGE, HOST, NETWORK_INTERFACE, SERVICE, SITE, SITE_NETWORK_SUBNET, VLAN
 
 Optional:
 

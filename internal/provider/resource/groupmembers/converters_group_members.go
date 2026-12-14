@@ -2,7 +2,6 @@ package groupmembers
 
 import (
 	"context"
-	"fmt"
 
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
 	diag "github.com/hashicorp/terraform-plugin-framework/diag"
@@ -34,32 +33,11 @@ func convertCreateInput(
 		}
 
 		for _, member := range membersList {
-			// Determine whether to use ID or NAME based on which field is provided
-			var by cato_models.ObjectRefBy
-			var input string
-
-			switch {
-			case !member.ID.IsNull() && !member.ID.IsUnknown() && member.ID.ValueString() != "":
-				// Use ID if provided
-				by = cato_models.ObjectRefByID
-				input = member.ID.ValueString()
-			case !member.Name.IsNull() && !member.Name.IsUnknown() && member.Name.ValueString() != "":
-				// Fall back to NAME if ID not provided
-				by = cato_models.ObjectRefByName
-				input = member.Name.ValueString()
-			default:
-				diagnostics.AddError(
-					"Invalid member configuration",
-					"Each member must specify either 'id' or 'name'",
-				)
+			ref := groupmembers.MemberReference(member, diagnostics)
+			if diagnostics.HasError() {
 				return resultInput
 			}
-
-			members = append(members, &cato_models.GroupMemberRefTypedInput{
-				By:    by,
-				Input: input,
-				Type:  cato_models.GroupMemberRefType(member.Type.ValueString()),
-			})
+			members = append(members, ref)
 		}
 	}
 
@@ -77,8 +55,6 @@ func convertCreateInput(
 }
 
 // convertUpdateInput converts between the Terraform model and SDK values.
-//
-//nolint:gocyclo,funlen
 func convertUpdateInput(
 	ctx context.Context,
 	plan *Members,
@@ -114,79 +90,35 @@ func convertUpdateInput(
 		}
 	}
 
-	// Create maps to track members by unique key (type:id or type:name)
-	stateMembersMap := make(map[string]groupmembers.Member)
+	// Index state by its canonical reference and by name so name-only
+	// configuration still matches members with computed IDs in state.
+	stateRefs := make(map[cato_models.GroupMemberRefTypedInput]*cato_models.GroupMemberRefTypedInput)
+	unmatched := make(map[cato_models.GroupMemberRefTypedInput]struct{})
 	for _, member := range stateMembersList {
-		key := fmt.Sprintf("%s:%s:%s", member.Type.ValueString(), member.ID.ValueString(), member.Name.ValueString())
-		stateMembersMap[key] = member
+		ref := groupmembers.MemberReference(member, diagnostics)
+		if diagnostics.HasError() {
+			return nil, nil
+		}
+		stateRefs[*ref] = ref
+		unmatched[*ref] = struct{}{}
+		if name := member.Name.ValueString(); ref.By == cato_models.ObjectRefByID && name != "" {
+			stateRefs[cato_models.GroupMemberRefTypedInput{Type: ref.Type, By: cato_models.ObjectRefByName, Input: name}] = ref
+		}
 	}
 
-	planMembersMap := make(map[string]groupmembers.Member)
 	for _, member := range planMembersList {
-		key := fmt.Sprintf("%s:%s:%s", member.Type.ValueString(), member.ID.ValueString(), member.Name.ValueString())
-		planMembersMap[key] = member
-	}
-
-	// Determine members to add (in plan but not in state)
-
-	for key, member := range planMembersMap {
-		if _, exists := stateMembersMap[key]; !exists {
-			// Determine whether to use ID or NAME
-			var by cato_models.ObjectRefBy
-			var input string
-
-			switch {
-			case !member.ID.IsNull() && !member.ID.IsUnknown() && member.ID.ValueString() != "":
-				by = cato_models.ObjectRefByID
-				input = member.ID.ValueString()
-			case !member.Name.IsNull() && !member.Name.IsUnknown() && member.Name.ValueString() != "":
-				by = cato_models.ObjectRefByName
-				input = member.Name.ValueString()
-			default:
-				diagnostics.AddError(
-					"Invalid member configuration",
-					"Each member must specify either 'id' or 'name'",
-				)
-				return resultMembersToAdd, resultMembersToRemove
-			}
-
-			resultMembersToAdd = append(resultMembersToAdd, &cato_models.GroupMemberRefTypedInput{
-				By:    by,
-				Input: input,
-				Type:  cato_models.GroupMemberRefType(member.Type.ValueString()),
-			})
+		ref := groupmembers.MemberReference(member, diagnostics)
+		if diagnostics.HasError() {
+			return nil, nil
+		}
+		if current := stateRefs[*ref]; current != nil {
+			delete(unmatched, *current)
+		} else {
+			resultMembersToAdd = append(resultMembersToAdd, ref)
 		}
 	}
-
-	// Determine members to remove (in state but not in plan)
-
-	for key, member := range stateMembersMap {
-		if _, exists := planMembersMap[key]; !exists {
-			// Determine whether to use ID or NAME
-			var by cato_models.ObjectRefBy
-			var input string
-
-			switch {
-			case !member.ID.IsNull() && !member.ID.IsUnknown() && member.ID.ValueString() != "":
-				by = cato_models.ObjectRefByID
-				input = member.ID.ValueString()
-			case !member.Name.IsNull() && !member.Name.IsUnknown() && member.Name.ValueString() != "":
-				by = cato_models.ObjectRefByName
-				input = member.Name.ValueString()
-			default:
-				diagnostics.AddError(
-					"Invalid member configuration",
-					"Each member must specify either 'id' or 'name'",
-				)
-				return resultMembersToAdd, resultMembersToRemove
-			}
-
-			resultMembersToRemove = append(resultMembersToRemove, &cato_models.GroupMemberRefTypedInput{
-				By:    by,
-				Input: input,
-				Type:  cato_models.GroupMemberRefType(member.Type.ValueString()),
-			})
-		}
+	for ref := range unmatched {
+		resultMembersToRemove = append(resultMembersToRemove, &ref)
 	}
 	return resultMembersToAdd, resultMembersToRemove
 }
@@ -229,30 +161,11 @@ func convertDeleteInput(
 		}
 
 		for _, member := range membersList {
-			// Determine whether to use ID or NAME
-			var by cato_models.ObjectRefBy
-			var input string
-
-			switch {
-			case !member.ID.IsNull() && !member.ID.IsUnknown() && member.ID.ValueString() != "":
-				by = cato_models.ObjectRefByID
-				input = member.ID.ValueString()
-			case !member.Name.IsNull() && !member.Name.IsUnknown() && member.Name.ValueString() != "":
-				by = cato_models.ObjectRefByName
-				input = member.Name.ValueString()
-			default:
-				diagnostics.AddError(
-					"Invalid member configuration",
-					"Each member must specify either 'id' or 'name'",
-				)
+			ref := groupmembers.MemberReference(member, diagnostics)
+			if diagnostics.HasError() {
 				return resultMembersToRemove
 			}
-
-			resultMembersToRemove = append(resultMembersToRemove, &cato_models.GroupMemberRefTypedInput{
-				By:    by,
-				Input: input,
-				Type:  cato_models.GroupMemberRefType(member.Type.ValueString()),
-			})
+			resultMembersToRemove = append(resultMembersToRemove, ref)
 		}
 	}
 	return resultMembersToRemove
