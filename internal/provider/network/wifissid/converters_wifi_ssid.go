@@ -38,7 +38,10 @@ func buildCreate(ctx context.Context, p resourceModel, d *diag.Diagnostics) m.Cr
 	if in.Security.Mode == m.WifiSecurityModePsk {
 		in.Security.Psk = &m.PskSecurityInput{Passkey: secretValue(p)}
 	}
-	if !p.Dhcp.IsNull() {
+	// Unknown dhcp means the attribute was omitted in config (it is Optional +
+	// Computed, so the framework plans it as unknown on create): send no DHCP
+	// input and let the API decide what it reports back.
+	if !p.Dhcp.IsNull() && !p.Dhcp.IsUnknown() {
 		in.Dhcp = &m.WifiSsidDhcpSettingsInput{}
 		value := p.Dhcp.Attributes()["dhcp_subnet"].(types.String).ValueString()
 		if value != "" {

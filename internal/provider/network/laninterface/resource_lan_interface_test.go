@@ -74,6 +74,78 @@ func TestHydrateLanInterfaceAPIOmitTranslatedSubnetWhenNotInConfig(t *testing.T)
 	assertTranslatedSubnetPointer(t, input.Lan.TranslatedSubnet, true, "")
 }
 
+func TestResolveTranslatedSubnetState(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]struct {
+		apiTranslatedSubnet string
+		subnet              string
+		userConfigured      bool
+		wantNull            bool
+		wantValue           string
+	}{
+		// A computed API value must also hydrate after import, before config exists.
+		"computed_api_translation_preserved": {
+			apiTranslatedSubnet: "10.200.35.0/24",
+			subnet:              "10.203.35.0/24",
+			userConfigured:      false,
+			wantValue:           "10.200.35.0/24",
+		},
+		"implicit_identity_is_null": {
+			apiTranslatedSubnet: "10.30.30.0/24",
+			subnet:              "10.30.30.0/24",
+			wantNull:            true,
+		},
+		"api_empty_not_configured": {
+			apiTranslatedSubnet: "",
+			subnet:              "10.203.35.0/24",
+			userConfigured:      false,
+			wantNull:            true,
+		},
+		// Practitioner configured a real NAT translation -> surface it.
+		"configured_real_nat": {
+			apiTranslatedSubnet: "172.16.30.0/24",
+			subnet:              "10.30.30.0/24",
+			userConfigured:      true,
+			wantValue:           "172.16.30.0/24",
+		},
+		// An explicitly configured identity translation must survive apply.
+		"configured_identity_is_preserved": {
+			apiTranslatedSubnet: "10.30.30.0/24",
+			subnet:              "10.30.30.0/24",
+			userConfigured:      true,
+			wantValue:           "10.30.30.0/24",
+		},
+		"configured_but_api_empty": {
+			apiTranslatedSubnet: "",
+			subnet:              "10.30.30.0/24",
+			userConfigured:      true,
+			wantNull:            true,
+		},
+	}
+
+	for name, tt := range tests {
+		tt := tt
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			got := resolveTranslatedSubnetState(tt.apiTranslatedSubnet, tt.subnet, tt.userConfigured)
+			if tt.wantNull {
+				if !got.IsNull() {
+					t.Fatalf("expected null translated subnet, got %q", got.ValueString())
+				}
+				return
+			}
+			if got.IsNull() {
+				t.Fatalf("expected translated subnet %q, got null", tt.wantValue)
+			}
+			if got.ValueString() != tt.wantValue {
+				t.Fatalf("expected translated subnet %q, got %q", tt.wantValue, got.ValueString())
+			}
+		})
+	}
+}
+
 func assertTranslatedSubnetPointer(t *testing.T, got *string, wantNil bool, wantValue string) {
 	t.Helper()
 

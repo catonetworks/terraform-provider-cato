@@ -81,7 +81,8 @@ func ruleNameToIDGlobal(rules []BulkPolicyRuleRow) map[string]string {
 	return out
 }
 
-func validateSystemRulesOmitted(rules []BulkPolicyRuleRow, planned []BulkPlannedRuleIndex) error {
+// ValidateSystemRulesOmitted rejects attempts to move immutable system rules.
+func ValidateSystemRulesOmitted(rules []BulkPolicyRuleRow, planned []BulkPlannedRuleIndex) error {
 	systemRulesByName := make(map[string]BulkPolicyRuleRow)
 	for _, rule := range rules {
 		if rule.IsSystem {
@@ -216,6 +217,31 @@ func buildSectionReorderInput(
 	}, nil
 }
 
+// SplitPlannedRootRules splits planned rows into main-policy-root rules
+// (SectionName == "", i.e. rules that live directly at the policy root of a
+// sectionless policy) and section-scoped rules. The root slice is returned
+// sorted by IndexInSection (then RuleName) so callers can position the rules
+// sequentially (e.g. one moveRule LAST_IN_POLICY per rule). This is opt-in for
+// families whose policies can be sectionless (IF, WF); BuildPolicyReorderInput
+// itself is unchanged and still rejects planned rules with an empty section
+// name for every caller that does not split first.
+func SplitPlannedRootRules(planned []BulkPlannedRuleIndex) (root, nonRoot []BulkPlannedRuleIndex) {
+	for _, p := range planned {
+		if p.SectionName == "" {
+			root = append(root, p)
+		} else {
+			nonRoot = append(nonRoot, p)
+		}
+	}
+	sort.Slice(root, func(i, j int) bool {
+		if root[i].IndexInSection != root[j].IndexInSection {
+			return root[i].IndexInSection < root[j].IndexInSection
+		}
+		return root[i].RuleName < root[j].RuleName
+	})
+	return root, nonRoot
+}
+
 // BuildPolicyReorderInput builds a full PolicyReorderInput from the current API
 // snapshot plus Terraform planned indices. System rules retain their current section and
 // absolute position. Movable planned rules are stacked in index_in_section order, then
@@ -228,7 +254,7 @@ func BuildPolicyReorderInput(
 	rules []BulkPolicyRuleRow,
 	planned []BulkPlannedRuleIndex,
 ) (cato_models.PolicyReorderInput, error) {
-	if err := validateSystemRulesOmitted(rules, planned); err != nil {
+	if err := ValidateSystemRulesOmitted(rules, planned); err != nil {
 		return cato_models.PolicyReorderInput{}, err
 	}
 

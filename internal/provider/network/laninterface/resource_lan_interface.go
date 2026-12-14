@@ -339,7 +339,7 @@ func (r *lanInterfaceResource) Update(ctx context.Context, req resource.UpdateRe
 	}
 }
 
-//nolint:gocyclo,gocritic,lll
+//nolint:gocyclo,gocritic
 func (r *lanInterfaceResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	var state LanInterface
 	diags := req.State.Get(ctx, &state)
@@ -430,7 +430,7 @@ func (r *lanInterfaceResource) Delete(ctx context.Context, req resource.DeleteRe
 				reservedInterface = true
 			}
 		}
-		tflog.Debug(ctx, "Checking for reservedInterface of LAN on socket, if reservedInterface, gracefully failing deleting resource from state.", map[string]interface{}{
+		tflog.Debug(ctx, "Reserved LAN interface: removing resource from state", map[string]interface{}{
 			"isReservedInterface": utils.InterfaceToJSONString(reservedInterface),
 			"InterfaceId":         utils.InterfaceToJSONString(cato_models.SocketInterfaceIDEnum(state.InterfaceID.ValueString())),
 			"SiteId":              utils.InterfaceToJSONString(state.SiteID.ValueString()),
@@ -447,6 +447,12 @@ func (r *lanInterfaceResource) Delete(ctx context.Context, req resource.DeleteRe
 
 //nolint:gocyclo,funlen
 func (r *lanInterfaceResource) hydrateLanInterfaceState(ctx context.Context, state *LanInterface) (LanInterface, error) {
+	// Preserve explicit identity translations while allowing an implicit
+	// identity translation to hydrate as null.
+	userConfiguredTranslatedSubnet := !state.TranslatedSubnet.IsNull() &&
+		!state.TranslatedSubnet.IsUnknown() &&
+		state.TranslatedSubnet.ValueString() != ""
+
 	// Standard interface lookup (for non-LAG members or after LAG master validation)
 	tflog.Debug(ctx, "hydrateLanInterfaceState()", map[string]interface{}{
 		"state":    utils.InterfaceToJSONString(state),
@@ -551,7 +557,7 @@ func (r *lanInterfaceResource) hydrateLanInterfaceState(ctx context.Context, sta
 
 				if curSubnet == state.Subnet.ValueString() {
 					// Populate translated_subnet from siteRange
-					convertHydrateLanInterfaceStateValues7(state, v)
+					convertHydrateLanInterfaceStateValues7(state, v, userConfiguredTranslatedSubnet)
 
 					break
 				}

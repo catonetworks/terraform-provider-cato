@@ -28,6 +28,7 @@ import (
 type backend struct {
 	rawOccupied, rawMalformed, paginate bool
 	failMessage                         string
+	defaultDHCPSubnet                   string
 	object                              map[string]any
 	fail, missing                       string
 	occupied, wrongID                   bool
@@ -108,6 +109,9 @@ func setup(t *testing.T, b *backend) *ssidResource {
 			in := v["createWifiSsidInput"].(map[string]any)
 			b.inputs = append(b.inputs, in)
 			b.object = remote()
+			if b.defaultDHCPSubnet != "" {
+				b.object["dhcp"] = map[string]any{"dhcpSubnet": b.defaultDHCPSubnet}
+			}
 			applyInput(b, in)
 			require.NotContains(t, in, "vlanId")
 			require.NotContains(t, in, "dhcpEnabled")
@@ -227,7 +231,10 @@ func TestCRUDSecretRetentionAndDHCPReset(t *testing.T) {
 
 //nolint:gocyclo // Independent validation cases share a table and a no-API assertion.
 func TestValidationBeforeAPI(t *testing.T) {
-	for _, kind := range []string{"unknown_name", "bad_name", "unknown_band", "corporate", "unknown_bool", "unknown_site", "null_security", "unknown_security", "missing_psk", "bad_psk", "open_psk", "dhcp_enabled", "unknown_dhcp", "bad_subnet", "outside_ip", "bad_interface"} {
+	// NOTE: "unknown_dhcp" is intentionally absent: an unknown dhcp block means the
+	// Optional+Computed attribute was omitted in config, which is valid (a bridged,
+	// DHCP-less SSID) and must NOT produce a validation error.
+	for _, kind := range []string{"unknown_name", "bad_name", "unknown_band", "corporate", "unknown_bool", "unknown_site", "null_security", "unknown_security", "missing_psk", "bad_psk", "open_psk", "dhcp_enabled", "bad_subnet", "outside_ip", "bad_interface"} {
 		t.Run(kind, func(t *testing.T) {
 			p := model()
 			attrs := p.Security.Attributes()
@@ -250,8 +257,6 @@ func TestValidationBeforeAPI(t *testing.T) {
 				p.Security = types.ObjectUnknown(securityAttrTypes)
 			case "dhcp_enabled":
 				p.DhcpEnabled = types.BoolValue(true)
-			case "unknown_dhcp":
-				p.Dhcp = types.ObjectUnknown(dhcpAttrTypes)
 			case "bad_subnet":
 				p.Subnet = types.StringValue("10.252.10.1/24")
 			case "outside_ip":
@@ -495,4 +500,20 @@ func TestUnsupportedEnterprise(t *testing.T) {
 	r.Create(context.Background(), resource.CreateRequest{Plan: planFor(t, p)}, &resp)
 	require.True(t, resp.Diagnostics.HasError())
 	require.Empty(t, b.calls)
+}
+
+func TestCreateWithOmittedDHCPAcceptsServerSubnet(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	b := &backend{defaultDHCPSubnet: "10.252.10.0/24"}
+	r := setup(t, b)
+	p := model()
+	p.Dhcp = types.ObjectUnknown(dhcpAttrTypes)
+	create := resource.CreateResponse{State: tfsdk.State{Schema: schemaFor(t)}}
+	r.Create(ctx, resource.CreateRequest{Plan: planFor(t, p)}, &create)
+	require.False(t, create.Diagnostics.HasError(), create.Diagnostics)
+	require.NotContains(t, b.inputs[0], "dhcp")
+	var state resourceModel
+	require.False(t, create.State.Get(ctx, &state).HasError())
+	require.Equal(t, "10.252.10.0/24", state.Dhcp.Attributes()["dhcp_subnet"].(types.String).ValueString())
 }

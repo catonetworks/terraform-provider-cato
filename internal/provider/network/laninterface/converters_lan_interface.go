@@ -170,18 +170,26 @@ func convertHydrateLanInterfaceStateValues6(
 	return resultSiteEntity, resultZeroInt64, resultThouInt64
 }
 
-// convertHydrateLanInterfaceStateValues7 converts between the Terraform model and SDK values.
-func convertHydrateLanInterfaceStateValues7(state *LanInterface, v *cato_go_sdk.EntityLookup_EntityLookup_Items) {
-	if translatedSubnetVal, ok := v.HelperFields["translatedSubnet"]; ok {
-		translatedSubnetStr := cast.ToString(translatedSubnetVal)
-		if translatedSubnetStr != "" && translatedSubnetStr != state.Subnet.ValueString() {
-			state.TranslatedSubnet = types.StringValue(translatedSubnetStr)
-		} else {
-			state.TranslatedSubnet = types.StringNull()
-		}
-	} else {
-		state.TranslatedSubnet = types.StringNull()
+// resolveTranslatedSubnetState preserves API translations, including on import.
+// translated_subnet is Optional+Computed, so server-assigned translations are
+// valid when configuration omits the attribute. An implicit identity translation
+// represents no NAT; explicit identity values must remain consistent with plan.
+func resolveTranslatedSubnetState(apiTranslatedSubnet, subnet string, userConfigured bool) types.String {
+	if apiTranslatedSubnet == "" || (apiTranslatedSubnet == subnet && !userConfigured) {
+		return types.StringNull()
 	}
+	return types.StringValue(apiTranslatedSubnet)
+}
+
+// convertHydrateLanInterfaceStateValues7 converts between the Terraform model and SDK values.
+func convertHydrateLanInterfaceStateValues7(
+	state *LanInterface, v *cato_go_sdk.EntityLookup_EntityLookup_Items, userConfiguredTranslatedSubnet bool,
+) {
+	apiTranslatedSubnet := ""
+	if translatedSubnetVal, ok := v.HelperFields["translatedSubnet"]; ok {
+		apiTranslatedSubnet = cast.ToString(translatedSubnetVal)
+	}
+	state.TranslatedSubnet = resolveTranslatedSubnetState(apiTranslatedSubnet, state.Subnet.ValueString(), userConfiguredTranslatedSubnet)
 
 	// Populate local_ip from gateway field in siteRange
 	// For LAN interfaces, localIp is the same as gateway

@@ -40,8 +40,8 @@ func schemaAttributes() map[string]schema.Attribute {
 			Validators:  []validator.String{stringvalidator.OneOf(utils.ToStrings(m.AllWifiSsidCategory)...), stringvalidator.OneOf("GUEST")},
 		},
 		"dhcp": schema.SingleNestedAttribute{
-			Description: "Dhcp",
-			Optional:    true,
+			Description: "DHCP configuration. Omit for a bridged SSID that uses DHCP provided by another range.",
+			Optional:    true, Computed: true,
 			Attributes: map[string]schema.Attribute{
 				"dhcp_subnet": schema.StringAttribute{
 					Description: "Dhcp subnet",

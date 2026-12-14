@@ -3,6 +3,7 @@ package ifindex
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	cato_go_sdk "github.com/catonetworks/cato-go-sdk"
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
@@ -10,7 +11,42 @@ import (
 	diag "github.com/hashicorp/terraform-plugin-framework/diag"
 	types "github.com/hashicorp/terraform-plugin-framework/types"
 	basetypes "github.com/hashicorp/terraform-plugin-framework/types/basetypes"
+
+	utils "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/utils"
 )
+
+// internetFirewallMoveRuleError normalizes a PolicyInternetFirewallMoveRule
+// response into an error (nil on success), so the call can be wrapped in
+// policy.WithPolicyRevisionConflictRetry like the other mutations here.
+func internetFirewallMoveRuleError(resp *cato_go_sdk.PolicyInternetFirewallMoveRule, callErr error) error {
+	if callErr != nil {
+		return callErr
+	}
+	if resp == nil || resp.GetPolicy() == nil || resp.GetPolicy().GetInternetFirewall() == nil {
+		return fmt.Errorf("internet firewall moveRule returned empty policy payload")
+	}
+	mr := resp.GetPolicy().GetInternetFirewall().GetMoveRule()
+	if mr == nil {
+		return fmt.Errorf("internet firewall moveRule returned empty move payload")
+	}
+	if errs := mr.GetErrors(); len(errs) > 0 {
+		var b strings.Builder
+		for _, e := range errs {
+			if e == nil {
+				continue
+			}
+			if b.Len() > 0 {
+				b.WriteString("; ")
+			}
+			_, _ = fmt.Fprintf(&b, "%s: %s", utils.GqlOptionalStr(e.GetErrorCode()), utils.GqlOptionalStr(e.GetErrorMessage()))
+		}
+		return fmt.Errorf("internet firewall moveRule errors: %s", b.String())
+	}
+	if st := mr.GetStatus(); st != nil && *st != cato_models.PolicyMutationStatusSuccess {
+		return fmt.Errorf("internet firewall moveRule status %q", string(*st))
+	}
+	return nil
+}
 
 func resolveBulkRuleEnablement(prior, plan types.Map, index *cato_go_sdk.IfwRulesIndexPolicy) (types.Map, diag.Diagnostics) {
 	var diags diag.Diagnostics

@@ -32,6 +32,7 @@ resource "cato_wifi_ssid" "example" {
   # visible       = true
   # internet_only = false # Enabling requires the account/socket feature.
   # dhcp_enabled  = false # Deprecated API flag; only false is supported.
+  # Omit dhcp for a bridged SSID served by another range.
   # dhcp = {
   #   dhcp_subnet = "10.20.3.128/25"
   # }
@@ -70,7 +71,7 @@ variable "wifi_passkey" {
 
 ### Optional
 
-- `dhcp` (Attributes) Dhcp (see [below for nested schema](#nestedatt--dhcp))
+- `dhcp` (Attributes) DHCP configuration. Omit for a bridged SSID that uses DHCP provided by another range. (see [below for nested schema](#nestedatt--dhcp))
 - `dhcp_enabled` (Boolean) Deprecated by the API; only false is supported. Configure DHCP through dhcp.
 - `enabled` (Boolean) Enabled
 - `internet_only` (Boolean) Internet only

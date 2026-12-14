@@ -40,6 +40,95 @@ func (_m *WanFirewallBulkPolicyClient) EXPECT() *WanFirewallBulkPolicyClient_Exp
 	return &WanFirewallBulkPolicyClient_Expecter{mock: &_m.Mock}
 }
 
+// PolicyWanFirewallMoveRule provides a mock function for the type WanFirewallBulkPolicyClient
+func (_mock *WanFirewallBulkPolicyClient) PolicyWanFirewallMoveRule(ctx context.Context, input cato_models.PolicyMoveRuleInput, accountID string, interceptors ...clientv2.RequestInterceptor) (*cato_go_sdk.PolicyWanFirewallMoveRule, error) {
+	var tmpRet mock.Arguments
+	if len(interceptors) > 0 {
+		tmpRet = _mock.Called(ctx, input, accountID, interceptors)
+	} else {
+		tmpRet = _mock.Called(ctx, input, accountID)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for PolicyWanFirewallMoveRule")
+	}
+
+	var r0 *cato_go_sdk.PolicyWanFirewallMoveRule
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, cato_models.PolicyMoveRuleInput, string, ...clientv2.RequestInterceptor) (*cato_go_sdk.PolicyWanFirewallMoveRule, error)); ok {
+		return returnFunc(ctx, input, accountID, interceptors...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, cato_models.PolicyMoveRuleInput, string, ...clientv2.RequestInterceptor) *cato_go_sdk.PolicyWanFirewallMoveRule); ok {
+		r0 = returnFunc(ctx, input, accountID, interceptors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*cato_go_sdk.PolicyWanFirewallMoveRule)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, cato_models.PolicyMoveRuleInput, string, ...clientv2.RequestInterceptor) error); ok {
+		r1 = returnFunc(ctx, input, accountID, interceptors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// WanFirewallBulkPolicyClient_PolicyWanFirewallMoveRule_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PolicyWanFirewallMoveRule'
+type WanFirewallBulkPolicyClient_PolicyWanFirewallMoveRule_Call struct {
+	*mock.Call
+}
+
+// PolicyWanFirewallMoveRule is a helper method to define mock.On call
+//   - ctx context.Context
+//   - input cato_models.PolicyMoveRuleInput
+//   - accountID string
+//   - interceptors ...clientv2.RequestInterceptor
+func (_e *WanFirewallBulkPolicyClient_Expecter) PolicyWanFirewallMoveRule(ctx interface{}, input interface{}, accountID interface{}, interceptors ...interface{}) *WanFirewallBulkPolicyClient_PolicyWanFirewallMoveRule_Call {
+	return &WanFirewallBulkPolicyClient_PolicyWanFirewallMoveRule_Call{Call: _e.mock.On("PolicyWanFirewallMoveRule",
+		append([]interface{}{ctx, input, accountID}, interceptors...)...)}
+}
+
+func (_c *WanFirewallBulkPolicyClient_PolicyWanFirewallMoveRule_Call) Run(run func(ctx context.Context, input cato_models.PolicyMoveRuleInput, accountID string, interceptors ...clientv2.RequestInterceptor)) *WanFirewallBulkPolicyClient_PolicyWanFirewallMoveRule_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 cato_models.PolicyMoveRuleInput
+		if args[1] != nil {
+			arg1 = args[1].(cato_models.PolicyMoveRuleInput)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 []clientv2.RequestInterceptor
+		var variadicArgs []clientv2.RequestInterceptor
+		if len(args) > 3 {
+			variadicArgs = args[3].([]clientv2.RequestInterceptor)
+		}
+		arg3 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3...,
+		)
+	})
+	return _c
+}
+
+func (_c *WanFirewallBulkPolicyClient_PolicyWanFirewallMoveRule_Call) Return(policyWanFirewallMoveRule *cato_go_sdk.PolicyWanFirewallMoveRule, err error) *WanFirewallBulkPolicyClient_PolicyWanFirewallMoveRule_Call {
+	_c.Call.Return(policyWanFirewallMoveRule, err)
+	return _c
+}
+
+func (_c *WanFirewallBulkPolicyClient_PolicyWanFirewallMoveRule_Call) RunAndReturn(run func(ctx context.Context, input cato_models.PolicyMoveRuleInput, accountID string, interceptors ...clientv2.RequestInterceptor) (*cato_go_sdk.PolicyWanFirewallMoveRule, error)) *WanFirewallBulkPolicyClient_PolicyWanFirewallMoveRule_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // PolicyWanFirewallMoveSection provides a mock function for the type WanFirewallBulkPolicyClient
 func (_mock *WanFirewallBulkPolicyClient) PolicyWanFirewallMoveSection(ctx context.Context, policyMoveSectionInput cato_models.PolicyMoveSectionInput, accountID string, interceptors ...clientv2.RequestInterceptor) (*cato_go_sdk.PolicyWanFirewallMoveSection, error) {
 	var tmpRet mock.Arguments

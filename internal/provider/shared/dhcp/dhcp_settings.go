@@ -62,17 +62,25 @@ func PrepareDHCPSettings(ctx context.Context, client SdkClienter, rangeType cato
 		IPRange:  convert.KnownStringPointer(tfDhcpSettings.IPRange),
 	}
 
-	// if dhcp type is DHCP_RELAY and we don't have relayGroupID (just Name), fetch the relayGroupID
-	if dhcpType == cato_models.DhcpTypeDhcpRelay && (!utils.HasValue(tfDhcpSettings.RelayGroupID)) {
-		if !utils.HasValue(tfDhcpSettings.RelayGroupName) {
-			diags.AddError("Missing DHCP relay group name", "DHCP settings of type DHCP_RELAY require a relay group name to be specified.")
+	// For DHCP_RELAY the API requires the relay group id. Use the known id when it
+	// is already present (e.g. resolved on a prior apply and retained in state, or
+	// supplied directly) -- previously it was only ever set inside the name-lookup
+	// branch, so an update with a known id dropped it and sent DHCP_RELAY with no
+	// relay group. Only resolve from the relay group name when no id is available.
+	if dhcpType == cato_models.DhcpTypeDhcpRelay {
+		switch {
+		case utils.HasValue(tfDhcpSettings.RelayGroupID):
+			input.RelayGroupID = convert.KnownStringPointer(tfDhcpSettings.RelayGroupID)
+		case utils.HasValue(tfDhcpSettings.RelayGroupName):
+			relayGroupID := getDhcpRelayGroupID(ctx, client, tfDhcpSettings.RelayGroupName.ValueString(), diags)
+			if diags.HasError() {
+				return nil
+			}
+			input.RelayGroupID = &relayGroupID
+		default:
+			diags.AddError("Missing DHCP relay group", "DHCP settings of type DHCP_RELAY require a relay group id or name to be specified.")
 			return nil
 		}
-		relayGroupID := getDhcpRelayGroupID(ctx, client, tfDhcpSettings.RelayGroupName.ValueString(), diags)
-		if diags.HasError() {
-			return nil
-		}
-		input.RelayGroupID = &relayGroupID
 	}
 
 	// Microsegmentation is only relevant for DHCP range

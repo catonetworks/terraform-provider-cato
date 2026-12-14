@@ -399,7 +399,7 @@ func TestConfigureReportsResolvedAccountFirst(t *testing.T) {
 			resp := configureCatoProvider(context.Background(), t, model)
 			require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
 			require.NotEmpty(t, resp.Diagnostics)
-			require.Equal(t, "Cato account ID: \""+tc.want+"\"", resp.Diagnostics[0].Summary())
+			require.Equal(t, "Cato provider targeting account \""+tc.want+"\"", resp.Diagnostics[0].Summary())
 			for _, d := range resp.Diagnostics {
 				for _, secret := range []string{"test-env-token", "test-profile-token", "test-explicit-token"} {
 					require.NotContains(t, d.Summary()+d.Detail(), secret)

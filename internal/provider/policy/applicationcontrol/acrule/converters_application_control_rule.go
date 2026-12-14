@@ -20,6 +20,7 @@ import (
 	iprange "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/iprange"
 	policyrule "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policyrule"
 	policyschedule "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policyschedule"
+	refinput "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/refinput"
 	utils "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/utils"
 )
 
@@ -966,7 +967,12 @@ func acTrackingAdd(
 		diags.Append(t.Alert.As(ctx, &al, trackOpts)...)
 		out.Alert.Enabled = al.Enabled.ValueBool()
 		out.Alert.Frequency = cato_models.PolicyRuleTrackingFrequencyEnum(al.Frequency.ValueString())
-		// subscription groups etc. omitted for brevity — extend as needed
+		// Alert recipients: the API rejects an enabled alert unless at least one
+		// of mailingList / webhook / subscriptionGroup is set, so always carry
+		// them through from the plan (by-name preferred, by-id fallback).
+		out.Alert.SubscriptionGroup = refinput.FromSet(ctx, al.SubscriptionGroup, &diags, "subscription_group", refinput.SubscriptionGroup)
+		out.Alert.Webhook = refinput.FromSet(ctx, al.Webhook, &diags, "webhook", refinput.SubscriptionWebhook)
+		out.Alert.MailingList = refinput.FromSet(ctx, al.MailingList, &diags, "mailing_list", refinput.SubscriptionMailingList)
 	}
 	return out, diags
 }
@@ -981,8 +987,11 @@ func acTrackingUpdate(
 	upd := &cato_models.PolicyTrackingUpdateInput{
 		Event: &cato_models.PolicyRuleTrackingEventUpdateInput{Enabled: &in.Event.Enabled},
 		Alert: &cato_models.PolicyRuleTrackingAlertUpdateInput{
-			Enabled:   &in.Alert.Enabled,
-			Frequency: &in.Alert.Frequency,
+			Enabled:           &in.Alert.Enabled,
+			Frequency:         &in.Alert.Frequency,
+			SubscriptionGroup: in.Alert.SubscriptionGroup,
+			Webhook:           in.Alert.Webhook,
+			MailingList:       in.Alert.MailingList,
 		},
 	}
 	return upd, diags
@@ -1927,6 +1936,27 @@ type acActivityRowState struct {
 	ValueSetID, ValueSetName string
 }
 
+// acStableRefName returns the stable, referenceable catalog key for an
+// application_activity "activity" or "field" reference.
+//
+// These references are catalog enums, not user-named objects. The API returns
+// the stable machine code in the ref's `id` (e.g. "google_drive_view",
+// "content_transfer_action_upload", "file_sharing.view.path") and a localized,
+// non-referenceable display label in `name` (e.g. "View", "Upload", "Path").
+// Practitioners (and the bulk policy modules / catocli exports) always
+// reference these by their code, placed in the `name` attribute. Because `name`
+// is Optional+Computed, echoing the API display label back into state while the
+// plan carried the code produces "Provider produced inconsistent result after
+// apply". Normalizing `name` to the code keeps the round-trip stable and leaves
+// the value referenceable. Fall back to the display label only if the API
+// omitted an id.
+func acStableRefName(id, displayName string) string {
+	if id != "" {
+		return id
+	}
+	return displayName
+}
+
 // acBuildActivityList builds the application_activity list from extracted rows.
 func acBuildActivityList(rows []acActivityRowState, diags *diag.Diagnostics) types.List {
 	elems := make([]attr.Value, 0, len(rows))
@@ -1987,9 +2017,9 @@ func acApplicationActivityListFromApplicationRule(
 			continue
 		}
 		a := r.GetActivity()
-		row := acActivityRowState{ID: a.GetID(), Name: a.GetName()}
+		row := acActivityRowState{ID: a.GetID(), Name: acStableRefName(a.GetID(), a.GetName())}
 		if f := r.GetField(); f != nil {
-			row.HasField, row.FieldID, row.FieldName = true, f.GetID(), f.GetName()
+			row.HasField, row.FieldID, row.FieldName = true, f.GetID(), acStableRefName(f.GetID(), f.GetName())
 		}
 		if op := r.GetOperator(); op != nil {
 			row.Operator = string(*op)
@@ -2015,9 +2045,9 @@ func acApplicationActivityListFromDataRule(
 			continue
 		}
 		a := r.GetActivity()
-		row := acActivityRowState{ID: a.GetID(), Name: a.GetName()}
+		row := acActivityRowState{ID: a.GetID(), Name: acStableRefName(a.GetID(), a.GetName())}
 		if f := r.GetField(); f != nil {
-			row.HasField, row.FieldID, row.FieldName = true, f.GetID(), f.GetName()
+			row.HasField, row.FieldID, row.FieldName = true, f.GetID(), acStableRefName(f.GetID(), f.GetName())
 		}
 		if op := r.GetOperator(); op != nil {
 			row.Operator = string(*op)
@@ -2043,9 +2073,9 @@ func acApplicationActivityListFromFileRule(
 			continue
 		}
 		a := r.GetActivity()
-		row := acActivityRowState{ID: a.GetID(), Name: a.GetName()}
+		row := acActivityRowState{ID: a.GetID(), Name: acStableRefName(a.GetID(), a.GetName())}
 		if f := r.GetField(); f != nil {
-			row.HasField, row.FieldID, row.FieldName = true, f.GetID(), f.GetName()
+			row.HasField, row.FieldID, row.FieldName = true, f.GetID(), acStableRefName(f.GetID(), f.GetName())
 		}
 		if op := r.GetOperator(); op != nil {
 			row.Operator = string(*op)

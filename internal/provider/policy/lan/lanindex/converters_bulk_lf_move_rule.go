@@ -1088,9 +1088,17 @@ func convertMoveSubPolicyToPositionValues(
 		ID: policyID,
 		To: &cato_models.PolicyRulePositionInput{},
 	}
-	if newPosition == len(currentRulesOrSubPols)-1 { // move to LAST_IN_SECTION
-		resultInput.To.Position = new(cato_models.PolicyRulePositionEnumLastInSection)
-		resultInput.To.Ref = new(parentSectionID)
+	if newPosition == len(currentRulesOrSubPols)-1 { // move to end of container
+		if parentSectionID == "" {
+			// Main-policy root (a sectionless policy, or the policy's default
+			// section): there is no section entity to reference, so position at
+			// LAST_IN_POLICY. Referencing an empty section id fails with
+			// "Section does not exist".
+			resultInput.To.Position = new(cato_models.PolicyRulePositionEnumLastInPolicy)
+		} else {
+			resultInput.To.Position = new(cato_models.PolicyRulePositionEnumLastInSection)
+			resultInput.To.Ref = new(parentSectionID)
+		}
 	} else {
 		resultInput.To.Position = new(cato_models.PolicyRulePositionEnumBeforeRule)
 		resultInput.To.Ref = new(currentRulesOrSubPols[newPosition+1].id)
@@ -1117,9 +1125,17 @@ func convertMoveNetRuleToPositionValues(
 		ID: ruleID,
 		To: &cato_models.PolicyRulePositionInput{},
 	}
-	if newPosition == len(currentRulesOrSubPols)-1 { // move to LAST_IN_SECTION
-		resultInput.To.Position = new(cato_models.PolicyRulePositionEnumLastInSection)
-		resultInput.To.Ref = new(parentSectionID)
+	if newPosition == len(currentRulesOrSubPols)-1 { // move to end of container
+		if parentSectionID == "" {
+			// Main-policy root (a sectionless policy, or the policy's default
+			// section): there is no section entity to reference, so position at
+			// LAST_IN_POLICY. Referencing an empty section id fails with
+			// "Section does not exist".
+			resultInput.To.Position = new(cato_models.PolicyRulePositionEnumLastInPolicy)
+		} else {
+			resultInput.To.Position = new(cato_models.PolicyRulePositionEnumLastInSection)
+			resultInput.To.Ref = new(parentSectionID)
+		}
 	} else {
 		resultInput.To.Position = new(cato_models.PolicyRulePositionEnumBeforeRule)
 		resultInput.To.Ref = new(currentRulesOrSubPols[newPosition+1].id)

@@ -131,3 +131,62 @@ func applicationControlRuleWithIDNameSets(
 	require.NoError(t, json.Unmarshal(body, rule))
 	return rule, stateAttribute
 }
+
+// TestAcStableRefName verifies that application_activity "activity" and "field"
+// references hydrate with the stable, referenceable catalog code (the API `id`)
+// rather than the localized display label (the API `name`). Regression for the
+// "Provider produced inconsistent result after apply" error where a plan value
+// like "google_drive_view" was overwritten with "View".
+func TestAcStableRefName(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name, id, displayName, want string
+	}{
+		{"activity code preserved", "google_drive_view", "View", "google_drive_view"},
+		{"upload code preserved", "content_transfer_action_upload", "Upload", "content_transfer_action_upload"},
+		{"dotted field code preserved", "file_sharing.view.path", "Path", "file_sharing.view.path"},
+		{"login code preserved", "microsoft_login", "Login", "microsoft_login"},
+		{"falls back to display name when id empty", "", "View", "View"},
+		{"both empty", "", "", ""},
+	}
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := acStableRefName(tc.id, tc.displayName); got != tc.want {
+				t.Fatalf("acStableRefName(%q, %q) = %q, want %q", tc.id, tc.displayName, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestTrackingRecipientsReachCreateAndUpdate(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	recipients := types.SetValueMust(idname.RefObjectType, []attr.Value{
+		types.ObjectValueMust(idname.RefAttrTypes, map[string]attr.Value{
+			"id": types.StringValue("recipient-1"), "name": types.StringNull(),
+		}),
+	})
+	tracking := types.ObjectValueMust(policyrule.TrackingAttrTypes, map[string]attr.Value{
+		"event": types.ObjectNull(policyrule.TrackingEventAttrTypes),
+		"alert": types.ObjectValueMust(policyrule.TrackingAlertAttrTypes, map[string]attr.Value{
+			"enabled": types.BoolValue(true), "frequency": types.StringValue("DAILY"),
+			"subscription_group": recipients, "webhook": recipients, "mailing_list": recipients,
+		}),
+	})
+	create, diags := acTrackingAdd(ctx, tracking, nil)
+	require.False(t, diags.HasError(), "%v", diags)
+	update, diags := acTrackingUpdate(ctx, tracking, nil)
+	require.False(t, diags.HasError(), "%v", diags)
+	for _, alert := range []any{create.Alert, update.Alert} {
+		raw, err := json.Marshal(alert)
+		require.NoError(t, err)
+		var fields map[string]any
+		require.NoError(t, json.Unmarshal(raw, &fields))
+		for _, field := range []string{"subscriptionGroup", "webhook", "mailingList"} {
+			require.NotEmpty(t, fields[field], field)
+			require.Contains(t, string(raw), "recipient-1")
+		}
+	}
+}

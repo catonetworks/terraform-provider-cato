@@ -237,8 +237,12 @@ func (r *ifwRulesIndexResource) moveIfwRulesAndSections(
 		sectionIDList[v.Section.Name] = v.Section.ID
 	}
 
-	// Check if no sections exist and create a default section for P2P and system rules
-	if len(sectionIndexAPIData.Policy.InternetFirewall.Policy.Sections) == 0 {
+	// Check if no sections exist and create a default section for P2P and system
+	// rules. This is intended behavior when the plan introduces sections: the
+	// unmovable default P2P rule needs a section to land in. Sectionless plans
+	// (empty section_data, rules at the policy root) need no default section, so
+	// skip the auto-create for them; sections-present behavior is unchanged.
+	if len(sectionIndexAPIData.Policy.InternetFirewall.Policy.Sections) == 0 && len(plan.SectionData.Elements()) > 0 {
 		input := cato_models.PolicyAddSectionInput{
 			At: &cato_models.PolicySectionPositionInput{
 				Position: cato_models.PolicySectionPositionEnumLastInPolicy,
@@ -388,6 +392,11 @@ func (r *ifwRulesIndexResource) moveIfwRulesAndSections(
 			})
 		}
 
+		// Main-policy-root rules (section_name "") cannot be expressed in the
+		// sections-only reorderPolicy input; they are positioned individually
+		// with moveRule LAST_IN_POLICY after the section reorder.
+		rootPlanned, nonRootPlanned := policy.SplitPlannedRootRules(planned)
+
 		tflog.Debug(ctx, "Processing rules in correct order", map[string]interface{}{
 			"ruleListFromPlan": utils.InterfaceToJSONString(ruleListFromPlan),
 		})
@@ -442,13 +451,22 @@ func (r *ifwRulesIndexResource) moveIfwRulesAndSections(
 				})
 			}
 
-			reorderIn, buildErr := policy.BuildPolicyReorderInput(sections, rules, planned)
+			reorderIn, buildErr := policy.BuildPolicyReorderInput(sections, rules, nonRootPlanned)
+			if buildErr == nil {
+				buildErr = policy.ValidateSystemRulesOmitted(rules, rootPlanned)
+			}
 			if buildErr != nil {
 				diags = append(diags, diag.NewErrorDiagnostic(
 					"Internet firewall policy reorder",
 					buildErr.Error(),
 				))
 				return basetypes.MapValue{}, basetypes.MapValue{}, diags, buildErr
+			}
+
+			// A sectionless policy produces an empty sections list; reorderPolicy
+			// has nothing to do, and root rules are positioned individually below.
+			if len(reorderIn.Sections) == 0 {
+				break
 			}
 
 			tflog.Debug(ctx, "PolicyInternetFirewallReorderPolicy request", map[string]interface{}{
@@ -488,6 +506,49 @@ func (r *ifwRulesIndexResource) moveIfwRulesAndSections(
 				reorderErr.Error(),
 			))
 			return basetypes.MapValue{}, basetypes.MapValue{}, diags, reorderErr
+		}
+
+		// Position main-policy-root rules (section_name "") one at a time:
+		// PolicyReorderInput is sections-only, so each root rule is moved to
+		// LAST_IN_POLICY (no Ref - referencing an empty section fails) in
+		// index_in_section order so they land in plan order.
+		for _, rootRule := range rootPlanned {
+			ruleID, ok := ruleNameIDMap[rootRule.RuleName]
+			if !ok {
+				moveErr := fmt.Errorf("planned root rule %q not found in current policy", rootRule.RuleName)
+				diags = append(diags, diag.NewErrorDiagnostic(
+					"Internet firewall policy reorder",
+					moveErr.Error(),
+				))
+				return basetypes.MapValue{}, basetypes.MapValue{}, diags, moveErr
+			}
+			position := cato_models.PolicyRulePositionEnumLastInPolicy
+			moveRuleInput := cato_models.PolicyMoveRuleInput{
+				ID: ruleID,
+				To: &cato_models.PolicyRulePositionInput{Position: &position},
+			}
+			var moveRuleAPIData *cato_go_sdk.PolicyInternetFirewallMoveRule
+			moveErr := policy.WithPolicyRevisionConflictRetry(ctx, "PolicyInternetFirewallMoveRule", func() error {
+				var callErr error
+				moveRuleAPIData, callErr = r.resourceAPI().PolicyInternetFirewallMoveRule(
+					ctx,
+					&cato_models.InternetFirewallPolicyMutationInput{},
+					moveRuleInput,
+					r.client.AccountId,
+				)
+				return internetFirewallMoveRuleError(moveRuleAPIData, callErr)
+			})
+			if moveErr != nil {
+				diags = append(diags, diag.NewErrorDiagnostic(
+					"Catov2 API PolicyInternetFirewallMoveRule error",
+					moveErr.Error(),
+				))
+				return basetypes.MapValue{}, basetypes.MapValue{}, diags, moveErr
+			}
+			tflog.Debug(ctx, "Write.PolicyInternetFirewallMoveRule.response", map[string]interface{}{
+				"ruleName": rootRule.RuleName,
+				"response": utils.InterfaceToJSONString(moveRuleAPIData),
+			})
 		}
 
 		// Build final state using API values for computed fields so they are always known post-apply.

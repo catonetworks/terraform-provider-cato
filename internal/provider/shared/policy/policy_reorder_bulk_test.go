@@ -293,3 +293,59 @@ func TestBuildPolicyReorderInput_plannedUnknownSection(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, err.Error(), `references section "Default Outbound Internet"`)
 }
+
+func TestSplitPlannedRootRules_splitsAndSortsRootBucket(t *testing.T) {
+	t.Parallel()
+	planned := []BulkPlannedRuleIndex{
+		{SectionName: "Sec", RuleName: "In Section", IndexInSection: 1},
+		{SectionName: "", RuleName: "Root B", IndexInSection: 2},
+		{SectionName: "", RuleName: "Root A", IndexInSection: 1},
+		{SectionName: "", RuleName: "Root C Tie", IndexInSection: 2},
+		{SectionName: "Other", RuleName: "Elsewhere", IndexInSection: 3},
+	}
+
+	root, nonRoot := SplitPlannedRootRules(planned)
+
+	// Root bucket sorted by IndexInSection, then RuleName for ties.
+	require.Len(t, root, 3)
+	require.Equal(t, "Root A", root[0].RuleName)
+	require.Equal(t, "Root B", root[1].RuleName)
+	require.Equal(t, "Root C Tie", root[2].RuleName)
+
+	// Non-root rows keep their original relative order.
+	require.Len(t, nonRoot, 2)
+	require.Equal(t, "In Section", nonRoot[0].RuleName)
+	require.Equal(t, "Elsewhere", nonRoot[1].RuleName)
+}
+
+func TestSplitPlannedRootRules_noRootRules(t *testing.T) {
+	t.Parallel()
+	planned := []BulkPlannedRuleIndex{
+		{SectionName: "Sec", RuleName: "A", IndexInSection: 1},
+		{SectionName: "Sec", RuleName: "B", IndexInSection: 2},
+	}
+
+	root, nonRoot := SplitPlannedRootRules(planned)
+	require.Empty(t, root)
+	require.Equal(t, planned, nonRoot)
+}
+
+func TestSplitPlannedRootRules_allRootRules(t *testing.T) {
+	t.Parallel()
+	planned := []BulkPlannedRuleIndex{
+		{SectionName: "", RuleName: "default rule", IndexInSection: 2},
+		{SectionName: "", RuleName: "RBI Default Rule", IndexInSection: 1},
+	}
+
+	root, nonRoot := SplitPlannedRootRules(planned)
+	require.Empty(t, nonRoot)
+	require.Len(t, root, 2)
+	require.Equal(t, "RBI Default Rule", root[0].RuleName)
+	require.Equal(t, "default rule", root[1].RuleName)
+
+	// A fully-root plan must build an empty (skippable) reorder input and must
+	// not trip BuildPolicyReorderInput's unknown-section validation once split.
+	in, err := BuildPolicyReorderInput(nil, nil, nonRoot)
+	require.NoError(t, err)
+	require.Empty(t, in.Sections)
+}

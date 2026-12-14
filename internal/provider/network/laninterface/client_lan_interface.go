@@ -2,6 +2,7 @@ package laninterface
 
 import (
 	"context"
+	"strings"
 
 	clientv2 "github.com/Yamashou/gqlgenc/clientv2"
 	cato_go_sdk "github.com/catonetworks/cato-go-sdk"
@@ -96,14 +97,22 @@ func (c *sdkClient) SiteUpdateSocketInterface(
 	accountID string,
 	interceptors ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.SiteUpdateSocketInterface, error) {
-	return c.resource.client.Catov2.SiteUpdateSocketInterface(
-		ctx,
-		siteID,
-		socketInterfaceID,
-		updateSocketInterfaceInput,
-		accountID,
-		interceptors...,
-	)
+	call := func() (*cato_go_sdk.SiteUpdateSocketInterface, error) {
+		return c.resource.client.Catov2.SiteUpdateSocketInterface(
+			ctx, siteID, socketInterfaceID, updateSocketInterfaceInput, accountID, interceptors...,
+		)
+	}
+	response, err := call()
+	if err != nil && updateSocketInterfaceInput.Lan != nil && updateSocketInterfaceInput.Lan.TranslatedSubnet == nil &&
+		strings.Contains(err.Error(), "exact same subnet size") {
+		// Avoid the API's native-range translation default when subnet sizes differ.
+		// Copy the nested input so retries cannot mutate the caller's request.
+		lan := *updateSocketInterfaceInput.Lan
+		lan.TranslatedSubnet = &lan.Subnet
+		updateSocketInterfaceInput.Lan = &lan
+		return call()
+	}
+	return response, err
 }
 
 // sdkClient forwards operations to the configured SDK client.

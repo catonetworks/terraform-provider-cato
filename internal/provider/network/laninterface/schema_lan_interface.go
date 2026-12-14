@@ -96,6 +96,14 @@ func (r *lanInterfaceResource) Schema(_ context.Context, _ resource.SchemaReques
 				Description: "Translated NAT subnet configuration",
 				Required:    false,
 				Optional:    true,
+				// Computed: the Cato API auto-assigns a translated subnet (the site's
+				// native range) to VLAN-trunk interfaces even when none is sent, so the
+				// provider must accept an API-populated value without reporting an
+				// inconsistent result. UseStateForUnknown keeps plans quiet when unset.
+				Computed: true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
 			},
 			"vrrp_type": schema.StringAttribute{
 				Description: "VRRP Type (https://api.catonetworks.com/documentation/#definition-VrrpType)",

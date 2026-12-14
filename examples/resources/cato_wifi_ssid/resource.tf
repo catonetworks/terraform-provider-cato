@@ -17,6 +17,7 @@ resource "cato_wifi_ssid" "example" {
   # visible       = true
   # internet_only = false # Enabling requires the account/socket feature.
   # dhcp_enabled  = false # Deprecated API flag; only false is supported.
+  # Omit dhcp for a bridged SSID served by another range.
   # dhcp = {
   #   dhcp_subnet = "10.20.3.128/25"
   # }
