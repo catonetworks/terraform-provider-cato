@@ -128,7 +128,7 @@ func parseAlwaysOnRule(ctx context.Context,
 	return parseAlwaysOnRuleData(ctx, rule, AlwaysOnRuleData{
 		BypassDuration:       parseAlwaysOnBypassDuration(ctx, rule.BypassDuration.Time, rule.BypassDuration.Unit, diags),
 		DevicePostureProfile: idname.ParseIDNameSet(ctx, rule.DevicePostureProfile, diags),
-		Section:              idname.ParseIDName(ctx, rule.Section, diags),
+		Section:              idname.ParseIDNameFields(ctx, rule.Section.ID, rule.Section.Name, diags),
 		Source: parseAlwaysOnSource(ctx, idname.ParseIDNameSet(ctx, rule.Source.User, diags),
 			idname.ParseIDNameSet(ctx, rule.Source.UsersGroup, diags), diags),
 	}, diags)
@@ -140,7 +140,7 @@ func parseAlwaysOnPolicyRule(ctx context.Context,
 	return parseAlwaysOnRuleData(ctx, rule, AlwaysOnRuleData{
 		BypassDuration:       parseAlwaysOnBypassDuration(ctx, rule.BypassDuration.Time, rule.BypassDuration.Unit, diags),
 		DevicePostureProfile: idname.ParseIDNameSet(ctx, rule.DevicePostureProfile, diags),
-		Section:              idname.ParseIDName(ctx, rule.Section, diags),
+		Section:              idname.ParseIDNameFields(ctx, rule.Section.ID, rule.Section.Name, diags),
 		Source: parseAlwaysOnSource(ctx, idname.ParseIDNameSet(ctx, rule.Source.User, diags),
 			idname.ParseIDNameSet(ctx, rule.Source.UsersGroup, diags), diags),
 	}, diags)
@@ -152,7 +152,7 @@ func parseUpdatedAlwaysOnRule(ctx context.Context,
 	return parseAlwaysOnRuleData(ctx, rule, AlwaysOnRuleData{
 		BypassDuration:       parseAlwaysOnBypassDuration(ctx, rule.BypassDuration.Time, rule.BypassDuration.Unit, diags),
 		DevicePostureProfile: idname.ParseIDNameSet(ctx, rule.DevicePostureProfile, diags),
-		Section:              idname.ParseIDName(ctx, rule.Section, diags),
+		Section:              idname.ParseIDNameFields(ctx, rule.Section.ID, rule.Section.Name, diags),
 		Source: parseAlwaysOnSource(ctx, idname.ParseIDNameSet(ctx, rule.Source.User, diags),
 			idname.ParseIDNameSet(ctx, rule.Source.UsersGroup, diags), diags),
 	}, diags)
@@ -164,7 +164,7 @@ func parseMovedAlwaysOnRule(ctx context.Context,
 	return parseAlwaysOnRuleData(ctx, rule, AlwaysOnRuleData{
 		BypassDuration:       parseAlwaysOnBypassDuration(ctx, rule.BypassDuration.Time, rule.BypassDuration.Unit, diags),
 		DevicePostureProfile: idname.ParseIDNameSet(ctx, rule.DevicePostureProfile, diags),
-		Section:              idname.ParseIDName(ctx, rule.Section, diags),
+		Section:              idname.ParseIDNameFields(ctx, rule.Section.ID, rule.Section.Name, diags),
 		Source: parseAlwaysOnSource(ctx, idname.ParseIDNameSet(ctx, rule.Source.User, diags),
 			idname.ParseIDNameSet(ctx, rule.Source.UsersGroup, diags), diags),
 	}, diags)

@@ -17,7 +17,7 @@ func parseRead(ctx context.Context, value *parseReadResponse, diags *diag.Diagno
 		diags.AddError("Invalid API response", "Missing section object.")
 		return types.ObjectNull(sectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDNameFields(ctx, value.ID, value.Name, diags)
 }
 
 type parseAddResponse = cato.PolicySocketBypassAddSection_Policy_SocketBypass_AddSection_Section_Section
@@ -27,7 +27,7 @@ func parseAdd(ctx context.Context, value *parseAddResponse, diags *diag.Diagnost
 		diags.AddError("Invalid API response", "Missing section object.")
 		return types.ObjectNull(sectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDNameFields(ctx, value.ID, value.Name, diags)
 }
 
 type parseUpdateResponse = cato.PolicySocketBypassUpdateSection_Policy_SocketBypass_UpdateSection_Section_Section
@@ -37,7 +37,7 @@ func parseUpdate(ctx context.Context, value *parseUpdateResponse, diags *diag.Di
 		diags.AddError("Invalid API response", "Missing section object.")
 		return types.ObjectNull(sectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDNameFields(ctx, value.ID, value.Name, diags)
 }
 
 type parseMoveResponse = cato.PolicySocketBypassMoveSection_Policy_SocketBypass_MoveSection_Section_Section
@@ -47,5 +47,5 @@ func parseMove(ctx context.Context, value *parseMoveResponse, diags *diag.Diagno
 		diags.AddError("Invalid API response", "Missing section object.")
 		return types.ObjectNull(sectionAttrTypes)
 	}
-	return idname.ParseIDName(ctx, *value, diags)
+	return idname.ParseIDNameFields(ctx, value.ID, value.Name, diags)
 }
