@@ -193,6 +193,8 @@ func newMinimalApplicationControlRulePlan(
 			"custom_app":               types.SetNull(idname.RefObjectType),
 			"app_category":             types.SetNull(idname.RefObjectType),
 			"custom_category":          types.SetNull(idname.RefObjectType),
+			"mapped_groups":            types.SetNull(idname.RefObjectType),
+			"group":                    types.SetNull(idname.RefObjectType),
 			"sanctioned_apps_category": types.SetNull(idname.RefObjectType),
 			"domain":                   types.ListNull(types.StringType),
 			"fqdn":                     types.ListNull(types.StringType),

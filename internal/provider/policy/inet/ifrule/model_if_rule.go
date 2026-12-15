@@ -2,6 +2,8 @@
 package ifrule
 
 import (
+	"maps"
+
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -87,6 +89,8 @@ type PolicyPolicyInternetFirewallPolicyRulesRuleDestination struct {
 	CustomApp              types.Set  `tfsdk:"custom_app" json:"custom_app,omitempty"`                             // []*PolicyPolicyInternetFirewallPolicyRulesRuleDestinationCustomApp
 	AppCategory            types.Set  `tfsdk:"app_category" json:"app_category,omitempty"`                         // []*PolicyPolicyInternetFirewallPolicyRulesRuleDestinationAppCategory
 	CustomCategory         types.Set  `tfsdk:"custom_category" json:"custom_category,omitempty"`                   // []*PolicyPolicyInternetFirewallPolicyRulesRuleDestinationCustomCategory
+	Group                  types.Set  `tfsdk:"group" json:"group,omitempty"`                                       // Set of idname.Ref
+	MappedGroup            types.Set  `tfsdk:"mapped_groups"`                                                      // Set of idname.Ref
 	SanctionedAppsCategory types.Set  `tfsdk:"sanctioned_apps_category" json:"sanctioned_apps_category,omitempty"` // []*PolicyPolicyInternetFirewallPolicyRulesRuleDestinationSanctionedAppsCategory
 	Country                types.Set  `tfsdk:"country" json:"country,omitempty"`                                   // []*PolicyPolicyInternetFirewallPolicyRulesRuleDestinationCountry
 	Domain                 types.List `tfsdk:"domain" json:"domain,omitempty"`
@@ -305,6 +309,8 @@ var IfwDestAttrTypes = map[string]attr.Type{
 	"custom_app":               types.SetType{ElemType: idname.RefObjectType},
 	"app_category":             types.SetType{ElemType: idname.RefObjectType},
 	"custom_category":          types.SetType{ElemType: idname.RefObjectType},
+	"group":                    types.SetType{ElemType: idname.RefObjectType},
+	"mapped_groups":            types.SetType{ElemType: idname.RefObjectType},
 	"sanctioned_apps_category": types.SetType{ElemType: idname.RefObjectType},
 	"country":                  types.SetType{ElemType: idname.RefObjectType},
 	"domain":                   types.ListType{ElemType: types.StringType},
@@ -343,4 +349,22 @@ var IfwDeviceAttrAttrTypes = map[string]attr.Type{
 type HydrateIfwAPITypes struct {
 	Create cato_models.InternetFirewallAddRuleInput
 	Update cato_models.InternetFirewallUpdateRuleInput
+}
+
+// EmbeddedRuleAttrTypes describes the scope and cleanup rules managed by a sub-policy.
+var EmbeddedRuleAttrTypes = embeddedRuleAttrTypes()
+
+func embeddedRuleAttrTypes() map[string]attr.Type {
+	destination := maps.Clone(IfwDestAttrTypes)
+	delete(destination, "group")
+	delete(destination, "mapped_groups")
+	destinationType := types.ObjectType{AttrTypes: destination}
+
+	exception := maps.Clone(IfwExceptionAttrTypes)
+	exception["destination"] = destinationType
+
+	rule := maps.Clone(InternetFirewallRuleRuleAttrTypes)
+	rule["destination"] = destinationType
+	rule["exceptions"] = types.SetType{ElemType: types.ObjectType{AttrTypes: exception}}
+	return rule
 }

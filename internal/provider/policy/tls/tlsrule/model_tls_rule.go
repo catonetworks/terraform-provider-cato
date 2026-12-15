@@ -56,6 +56,8 @@ type PolicyPolicyTLSInspectPolicyRulesRuleApplication struct {
 	CustomApp          types.Set    `tfsdk:"custom_app"`
 	AppCategory        types.Set    `tfsdk:"app_category"`
 	CustomCategory     types.Set    `tfsdk:"custom_category"`
+	Group              types.Set    `tfsdk:"group"`         // Set of idname.Ref
+	MappedGroup        types.Set    `tfsdk:"mapped_groups"` // Set of idname.Ref
 	Domain             types.List   `tfsdk:"domain"`
 	Fqdn               types.List   `tfsdk:"fqdn"`
 	IP                 types.List   `tfsdk:"ip"`
@@ -107,6 +109,8 @@ var TLSApplicationAttrTypes = map[string]attr.Type{
 	"custom_app":           types.SetType{ElemType: idname.RefObjectType},
 	"app_category":         types.SetType{ElemType: idname.RefObjectType},
 	"custom_category":      types.SetType{ElemType: idname.RefObjectType},
+	"group":                types.SetType{ElemType: idname.RefObjectType},
+	"mapped_groups":        types.SetType{ElemType: idname.RefObjectType},
 	"domain":               types.ListType{ElemType: types.StringType},
 	"fqdn":                 types.ListType{ElemType: types.StringType},
 	"ip":                   types.ListType{ElemType: types.StringType},

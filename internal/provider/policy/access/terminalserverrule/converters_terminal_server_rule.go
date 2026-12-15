@@ -110,7 +110,7 @@ func parseRead(ctx context.Context, value *parseReadResponse, diags *diag.Diagno
 		return types.ObjectNull(ruleAttrTypes)
 	}
 	model := RuleModel{}
-	model.AllowedHostIP = idname.ParseIDName(ctx, value.AllowedHostIP, diags)
+	model.AllowedHostIP = idname.ParseIDName(ctx, &value.AllowedHostIP, diags)
 	model.Description = types.StringValue(value.Description)
 	model.Enabled = types.BoolValue(value.Enabled)
 	model.ExcludeTraffic = idname.ParseIDNameSet(ctx, value.ExcludeTraffic, diags)
@@ -144,7 +144,7 @@ func parseAdd(ctx context.Context, value *parseAddResponse, diags *diag.Diagnost
 		return types.ObjectNull(ruleAttrTypes)
 	}
 	model := RuleModel{}
-	model.AllowedHostIP = idname.ParseIDName(ctx, value.AllowedHostIP, diags)
+	model.AllowedHostIP = idname.ParseIDName(ctx, &value.AllowedHostIP, diags)
 	model.Description = types.StringValue(value.Description)
 	model.Enabled = types.BoolValue(value.Enabled)
 	model.ExcludeTraffic = idname.ParseIDNameSet(ctx, value.ExcludeTraffic, diags)
@@ -178,7 +178,7 @@ func parseUpdate(ctx context.Context, value *parseUpdateResponse, diags *diag.Di
 		return types.ObjectNull(ruleAttrTypes)
 	}
 	model := RuleModel{}
-	model.AllowedHostIP = idname.ParseIDName(ctx, value.AllowedHostIP, diags)
+	model.AllowedHostIP = idname.ParseIDName(ctx, &value.AllowedHostIP, diags)
 	model.Description = types.StringValue(value.Description)
 	model.Enabled = types.BoolValue(value.Enabled)
 	model.ExcludeTraffic = idname.ParseIDNameSet(ctx, value.ExcludeTraffic, diags)
@@ -212,7 +212,7 @@ func parseMove(ctx context.Context, value *parseMoveResponse, diags *diag.Diagno
 		return types.ObjectNull(ruleAttrTypes)
 	}
 	model := RuleModel{}
-	model.AllowedHostIP = idname.ParseIDName(ctx, value.AllowedHostIP, diags)
+	model.AllowedHostIP = idname.ParseIDName(ctx, &value.AllowedHostIP, diags)
 	model.Description = types.StringValue(value.Description)
 	model.Enabled = types.BoolValue(value.Enabled)
 	model.ExcludeTraffic = idname.ParseIDNameSet(ctx, value.ExcludeTraffic, diags)

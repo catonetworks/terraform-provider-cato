@@ -699,3 +699,21 @@ func (m ifwExceptionsSetModifier) resolveDeviceAttributesUnknowns(ctx context.Co
 func IfwExceptionsSetModifier() planmodifier.Set {
 	return ifwExceptionsSetModifier{}
 }
+
+type destinationCategoryOrGroupValidator struct{}
+
+func (destinationCategoryOrGroupValidator) Description(_ context.Context) string {
+	return "Specify at most one of custom_category or group in a destination."
+}
+
+func (v destinationCategoryOrGroupValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v destinationCategoryOrGroupValidator) ValidateObject(
+	ctx context.Context, req validator.ObjectRequest, resp *validator.ObjectResponse,
+) {
+	if destinationHasReferences(req.ConfigValue, "custom_category") && destinationHasReferences(req.ConfigValue, "group") {
+		resp.Diagnostics.AddAttributeError(req.Path, "Conflicting destination criteria", v.Description(ctx))
+	}
+}

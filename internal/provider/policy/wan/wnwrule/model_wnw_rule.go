@@ -185,6 +185,8 @@ type PolicyPolicyWanNetworkPolicyRulesRuleApplication struct {
 	CustomApp       types.Set  `tfsdk:"custom_app" json:"custom_app,omitempty"`
 	AppCategory     types.Set  `tfsdk:"app_category" json:"app_category,omitempty"`
 	CustomCategory  types.Set  `tfsdk:"custom_category" json:"custom_category,omitempty"`
+	Group           types.Set  `tfsdk:"group" json:"group,omitempty"` // Set of idname.Ref
+	MappedGroup     types.Set  `tfsdk:"mapped_groups"`                // Set of idname.Ref
 	Domain          types.List `tfsdk:"domain" json:"domain,omitempty"`
 	Fqdn            types.List `tfsdk:"fqdn" json:"fqdn,omitempty"`
 	Service         types.Set  `tfsdk:"service" json:"service,omitempty"`
@@ -355,6 +357,8 @@ var WanNetworkApplicationAttrTypes = map[string]attr.Type{
 	"custom_app":        types.SetType{ElemType: idname.RefObjectType},
 	"app_category":      types.SetType{ElemType: idname.RefObjectType},
 	"custom_category":   types.SetType{ElemType: idname.RefObjectType},
+	"group":             types.SetType{ElemType: idname.RefObjectType},
+	"mapped_groups":     types.SetType{ElemType: idname.RefObjectType},
 	"domain":            types.ListType{ElemType: types.StringType},
 	"fqdn":              types.ListType{ElemType: types.StringType},
 	"service":           types.SetType{ElemType: idname.RefObjectType},
@@ -369,6 +373,8 @@ var WanNetworkExceptionApplicationAttrTypes = map[string]attr.Type{
 	"custom_app":        types.SetType{ElemType: idname.RefObjectType},
 	"app_category":      types.SetType{ElemType: idname.RefObjectType},
 	"custom_category":   types.SetType{ElemType: idname.RefObjectType},
+	"group":             types.SetType{ElemType: idname.RefObjectType},
+	"mapped_groups":     types.SetType{ElemType: idname.RefObjectType},
 	"domain":            types.ListType{ElemType: types.StringType},
 	"fqdn":              types.ListType{ElemType: types.StringType},
 	"service":           types.SetType{ElemType: idname.RefObjectType},

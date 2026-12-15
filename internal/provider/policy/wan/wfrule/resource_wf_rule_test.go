@@ -8,6 +8,7 @@ import (
 	cato "github.com/catonetworks/cato-go-sdk"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
@@ -38,7 +39,12 @@ func TestWanFwRuleCreateNameCollisionRequiresImport(t *testing.T) {
 	var schemaResponse resource.SchemaResponse
 	r.Schema(ctx, resource.SchemaRequest{}, &schemaResponse)
 	plan := tfsdk.Plan{Schema: schemaResponse.Schema}
-	require.False(t, plan.Set(ctx, NewMinimalWanFwRuleModel("")).HasError())
+	model := NewMinimalWanFwRuleModel("")
+	attrs := model.Rule.Attributes()
+	attrs["application"] = types.ObjectNull(wanApplicationWithGroupsAttrTypes)
+	attrs["exceptions"] = types.SetNull(types.ObjectType{AttrTypes: wanExceptionWithGroupsAttrTypes})
+	model.Rule = types.ObjectValueMust(wanRuleWithGroupsAttrTypes, attrs)
+	require.False(t, plan.Set(ctx, model).HasError())
 	response := resource.CreateResponse{State: tfsdk.State{Schema: schemaResponse.Schema}}
 	r.Create(ctx, resource.CreateRequest{Plan: plan}, &response)
 	require.True(t, response.Diagnostics.HasError())

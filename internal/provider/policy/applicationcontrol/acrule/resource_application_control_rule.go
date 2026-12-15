@@ -2,17 +2,18 @@ package acrule
 
 import (
 	"context"
-	"fmt"
 
-	cato_go_sdk "github.com/catonetworks/cato-go-sdk"
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
 	path "github.com/hashicorp/terraform-plugin-framework/path"
 	resource "github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	basetypes "github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	tflog "github.com/hashicorp/terraform-plugin-log/tflog"
 
 	applicationcontrol "github.com/catonetworks/terraform-provider-cato/internal/provider/policy/applicationcontrol"
 	catoclient "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/catoclient"
+	sharedpolicy "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy/categorygroup"
 	policyrule "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policyrule"
 	utils "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/utils"
 )
@@ -21,7 +22,12 @@ var (
 	_ resource.Resource                = &applicationControlRuleResource{}
 	_ resource.ResourceWithConfigure   = &applicationControlRuleResource{}
 	_ resource.ResourceWithImportState = &applicationControlRuleResource{}
+	_ resource.ResourceWithModifyPlan  = &applicationControlRuleResource{}
 )
+
+func (r *applicationControlRuleResource) ModifyPlan(_ context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	categorygroup.KeepMappedGroupsOnNoOp(req, resp)
+}
 
 func NewApplicationControlRuleResource() resource.Resource {
 	return &applicationControlRuleResource{}
@@ -77,6 +83,13 @@ func (r *applicationControlRuleResource) Create(
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	categoryMutation := r.prepareCategoryMutation(ctx, plan.Rule, types.Object{}, req.Config, &resp.Diagnostics)
+	if !resp.Diagnostics.HasError() {
+		categoryMutation.applyAdd(input.Rule, &resp.Diagnostics)
+	}
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	tflog.Debug(ctx, "Create.PolicyApplicationControlAddRule", map[string]interface{}{"request": utils.InterfaceToJSONString(input)})
 	res, err := r.resourceAPI().PolicyApplicationControlAddRule(ctx, input, r.client.AccountId)
@@ -120,22 +133,13 @@ func (r *applicationControlRuleResource) Create(
 		return
 	}
 
-	var cur *cato_go_sdk.ApplicationControlPolicy_Policy_ApplicationControl_Policy_Rules_Rule
-	for _, item := range body.GetPolicy().GetApplicationControl().GetPolicy().GetRules() {
-		if item != nil && item.GetRule() != nil && item.GetRule().GetID() == newID {
-			cur = item.GetRule()
-			break
-		}
-	}
+	cur := findApplicationControlRule(body, newID)
 	if cur == nil {
 		resp.Diagnostics.AddError("Read after create failed", "rule not found in policy response")
 		return
 	}
 
-	rulePlan, hdiags := hydrateApplicationControlRuleStateFromClient(ctx, cur)
-	resp.Diagnostics.Append(hdiags...)
-	ruleObj, odiags := applicationControlRuleRuleObjectFromPlan(rulePlan)
-	resp.Diagnostics.Append(odiags...)
+	ruleObj := acRuleStateWithMapping(ctx, cur, plan.Rule, categoryMutation.mapping, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -153,6 +157,10 @@ func (r *applicationControlRuleResource) Create(
 
 	st := convertCreateInput2(newID, ruleObj, atObj)
 	resp.Diagnostics.Append(resp.State.Set(ctx, st)...)
+	if resp.Private != nil {
+		categoryMutation.mapping.SaveRuleMigrationMappings(ctx, acCategoryScope(ruleObj, acActiveBlock(ruleObj)),
+			"application", resp.Private, &resp.Diagnostics)
+	}
 }
 
 func (r *applicationControlRuleResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -180,27 +188,26 @@ func (r *applicationControlRuleResource) Read(ctx context.Context, req resource.
 		return
 	}
 
-	var cur *cato_go_sdk.ApplicationControlPolicy_Policy_ApplicationControl_Policy_Rules_Rule
-	for _, item := range pol.GetRules() {
-		if item != nil && item.GetRule() != nil && item.GetRule().GetID() == rulePlan.ID.ValueString() {
-			cur = item.GetRule()
-			break
-		}
-	}
+	cur := findApplicationControlRule(body, rulePlan.ID.ValueString())
 	if cur == nil {
 		resp.State.RemoveResource(ctx)
 		return
 	}
 
-	hydrated, hdiags := hydrateApplicationControlRuleStateFromClient(ctx, cur)
-	resp.Diagnostics.Append(hdiags...)
-	ruleObj, odiags := applicationControlRuleRuleObjectFromPlan(hydrated)
-	resp.Diagnostics.Append(odiags...)
+	scope := acCategoryScope(state.Rule, acTypedRuleBlock(cur.RuleType))
+	mapping := categorygroup.ForRead(ctx, r.resourceAPI(), r.client.AccountId, scope, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	ruleObj := acRuleStateWithMapping(ctx, cur, state.Rule, mapping, &resp.Diagnostics)
 
 	// Preserve 'at' from state — the API does not return placement info.
 	// Default to LAST_IN_POLICY only when state has no 'at' (e.g. after import).
 	convertReadState(&state, cur, ruleObj, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
+	if resp.Private != nil {
+		mapping.SaveRuleMigrationMappings(ctx, acCategoryScope(ruleObj, acActiveBlock(ruleObj)), "application", resp.Private, &resp.Diagnostics)
+	}
 }
 
 //nolint:gocyclo,funlen
@@ -223,40 +230,39 @@ func (r *applicationControlRuleResource) Update(
 		return
 	}
 
+	var prior types.Object
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("rule"), &prior)...)
+	upd, diags := hydrateApplicationControlUpdateRuleInput(ctx, plan)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	categoryMutation := r.prepareCategoryMutation(ctx, plan.Rule, prior, req.Config, &resp.Diagnostics)
+	clears := categoryMutation.applyUpdate(upd.Rule, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	moveRes, err := r.resourceAPI().PolicyApplicationControlMoveRule(ctx, move, r.client.AccountId)
 	if err != nil {
 		resp.Diagnostics.AddError("Cato API PolicyApplicationControlMoveRule error", err.Error())
 		return
 	}
 	mv := moveRes.GetPolicy().GetApplicationControl().GetMoveRule()
-	if mv.GetStatus() == nil || *mv.GetStatus() != cato_models.PolicyMutationStatusSuccess {
-		for _, e := range mv.GetErrors() {
-			if e != nil && e.GetErrorCode() != nil {
-				resp.Diagnostics.AddError("API error moving rule", fmt.Sprintf("%s : %s", *e.GetErrorCode(), *e.GetErrorMessage()))
-				return
-			}
-		}
-	}
-
-	upd, diags := hydrateApplicationControlUpdateRuleInput(ctx, plan)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
+	if err := sharedpolicy.MutationResult(mv.GetStatus(), mv.GetErrors()); err != nil {
+		resp.Diagnostics.AddError("API error moving rule", err.Error())
 		return
 	}
 
-	updRes, err := r.resourceAPI().PolicyApplicationControlUpdateRule(ctx, upd, r.client.AccountId)
+	updRes, err := r.resourceAPI().PolicyApplicationControlUpdateRule(ctx, upd, r.client.AccountId, clears)
 	if err != nil {
 		resp.Diagnostics.AddError("Cato API PolicyApplicationControlUpdateRule error", err.Error())
 		return
 	}
 	ur := updRes.GetPolicy().GetApplicationControl().GetUpdateRule()
-	if ur.GetStatus() == nil || *ur.GetStatus() != cato_models.PolicyMutationStatusSuccess {
-		for _, e := range ur.GetErrors() {
-			if e != nil && e.GetErrorCode() != nil {
-				resp.Diagnostics.AddError("API error updating rule", fmt.Sprintf("%s : %s", *e.GetErrorCode(), *e.GetErrorMessage()))
-				return
-			}
-		}
+	if err := sharedpolicy.MutationResult(ur.GetStatus(), ur.GetErrors()); err != nil {
+		resp.Diagnostics.AddError("API error updating rule", err.Error())
+		return
 	}
 
 	resp.Diagnostics.Append(applicationcontrol.PublishApplicationControlPolicyRevision(ctx, r.resourceAPI(), r.client.AccountId)...)
@@ -270,22 +276,13 @@ func (r *applicationControlRuleResource) Update(
 		return
 	}
 
-	var cur *cato_go_sdk.ApplicationControlPolicy_Policy_ApplicationControl_Policy_Rules_Rule
-	for _, item := range body.GetPolicy().GetApplicationControl().GetPolicy().GetRules() {
-		if item != nil && item.GetRule() != nil && item.GetRule().GetID() == rule.ID.ValueString() {
-			cur = item.GetRule()
-			break
-		}
-	}
+	cur := findApplicationControlRule(body, rule.ID.ValueString())
 	if cur == nil {
 		resp.Diagnostics.AddError("Read after update failed", "rule not found in policy response")
 		return
 	}
 
-	hydrated, hdiags := hydrateApplicationControlRuleStateFromClient(ctx, cur)
-	resp.Diagnostics.Append(hdiags...)
-	ruleObj, odiags := applicationControlRuleRuleObjectFromPlan(hydrated)
-	resp.Diagnostics.Append(odiags...)
+	ruleObj := acRuleStateWithMapping(ctx, cur, plan.Rule, categoryMutation.mapping, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -303,6 +300,10 @@ func (r *applicationControlRuleResource) Update(
 
 	st := convertUpdateInput3(rule, ruleObj, atObj)
 	resp.Diagnostics.Append(resp.State.Set(ctx, st)...)
+	if resp.Private != nil {
+		categoryMutation.mapping.SaveRuleMigrationMappings(ctx, acCategoryScope(ruleObj, acActiveBlock(ruleObj)),
+			"application", resp.Private, &resp.Diagnostics)
+	}
 }
 
 func (r *applicationControlRuleResource) Delete(

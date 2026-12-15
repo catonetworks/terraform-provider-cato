@@ -194,7 +194,7 @@ func parseReadSource(ctx context.Context, value *parseReadSourceResponse, diags 
 		diags.AddError("Invalid API response", "Missing reference rule.source.user")
 		return types.ObjectNull(ruleSourceAttrTypes)
 	}
-	model.User = idname.ParseIDName(ctx, *value.User, diags)
+	model.User = idname.ParseIDName(ctx, value.User, diags)
 	result, d := types.ObjectValueFrom(ctx, ruleSourceAttrTypes, model)
 	diags.Append(d...)
 	return result
@@ -243,7 +243,7 @@ func parseAddSource(ctx context.Context, value *parseAddSourceResponse, diags *d
 		diags.AddError("Invalid API response", "Missing reference rule.source.user")
 		return types.ObjectNull(ruleSourceAttrTypes)
 	}
-	model.User = idname.ParseIDName(ctx, *value.User, diags)
+	model.User = idname.ParseIDName(ctx, value.User, diags)
 	result, d := types.ObjectValueFrom(ctx, ruleSourceAttrTypes, model)
 	diags.Append(d...)
 	return result
@@ -292,7 +292,7 @@ func parseUpdateSource(ctx context.Context, value *parseUpdateSourceResponse, di
 		diags.AddError("Invalid API response", "Missing reference rule.source.user")
 		return types.ObjectNull(ruleSourceAttrTypes)
 	}
-	model.User = idname.ParseIDName(ctx, *value.User, diags)
+	model.User = idname.ParseIDName(ctx, value.User, diags)
 	result, d := types.ObjectValueFrom(ctx, ruleSourceAttrTypes, model)
 	diags.Append(d...)
 	return result
@@ -341,7 +341,7 @@ func parseMoveSource(ctx context.Context, value *parseMoveSourceResponse, diags 
 		diags.AddError("Invalid API response", "Missing reference rule.source.user")
 		return types.ObjectNull(ruleSourceAttrTypes)
 	}
-	model.User = idname.ParseIDName(ctx, *value.User, diags)
+	model.User = idname.ParseIDName(ctx, value.User, diags)
 	result, d := types.ObjectValueFrom(ctx, ruleSourceAttrTypes, model)
 	diags.Append(d...)
 	return result

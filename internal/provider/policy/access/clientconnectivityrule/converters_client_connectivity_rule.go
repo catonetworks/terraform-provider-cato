@@ -366,7 +366,7 @@ func parseReadSourceRange(ctx context.Context, value *parseReadSourceRangeRespon
 		return types.ObjectNull(ruleSourceRangeAttrTypes)
 	}
 	model := RuleSourceRangeModel{}
-	model.GlobalIPRange = idname.ParseIDName(ctx, value.GlobalIPRange, diags)
+	model.GlobalIPRange = idname.ParseIDName(ctx, &value.GlobalIPRange, diags)
 	result, d := types.ObjectValueFrom(ctx, ruleSourceRangeAttrTypes, model)
 	diags.Append(d...)
 	return result
@@ -450,7 +450,7 @@ func parseAddSourceRange(ctx context.Context, value *parseAddSourceRangeResponse
 		return types.ObjectNull(ruleSourceRangeAttrTypes)
 	}
 	model := RuleSourceRangeModel{}
-	model.GlobalIPRange = idname.ParseIDName(ctx, value.GlobalIPRange, diags)
+	model.GlobalIPRange = idname.ParseIDName(ctx, &value.GlobalIPRange, diags)
 	result, d := types.ObjectValueFrom(ctx, ruleSourceRangeAttrTypes, model)
 	diags.Append(d...)
 	return result
@@ -534,7 +534,7 @@ func parseUpdateSourceRange(ctx context.Context, value *parseUpdateSourceRangeRe
 		return types.ObjectNull(ruleSourceRangeAttrTypes)
 	}
 	model := RuleSourceRangeModel{}
-	model.GlobalIPRange = idname.ParseIDName(ctx, value.GlobalIPRange, diags)
+	model.GlobalIPRange = idname.ParseIDName(ctx, &value.GlobalIPRange, diags)
 	result, d := types.ObjectValueFrom(ctx, ruleSourceRangeAttrTypes, model)
 	diags.Append(d...)
 	return result
@@ -618,7 +618,7 @@ func parseMoveSourceRange(ctx context.Context, value *parseMoveSourceRangeRespon
 		return types.ObjectNull(ruleSourceRangeAttrTypes)
 	}
 	model := RuleSourceRangeModel{}
-	model.GlobalIPRange = idname.ParseIDName(ctx, value.GlobalIPRange, diags)
+	model.GlobalIPRange = idname.ParseIDName(ctx, &value.GlobalIPRange, diags)
 	result, d := types.ObjectValueFrom(ctx, ruleSourceRangeAttrTypes, model)
 	diags.Append(d...)
 	return result

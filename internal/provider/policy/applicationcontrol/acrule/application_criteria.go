@@ -47,6 +47,8 @@ var acApplicationAttrTypes = func() map[string]attr.Type {
 		m[k] = v
 	}
 	m["application_type"] = types.ListType{ElemType: types.StringType}
+	m["group"] = types.SetType{ElemType: idname.RefObjectType}
+	m["mapped_groups"] = types.SetType{ElemType: idname.RefObjectType}
 	return m
 }()
 
@@ -72,6 +74,8 @@ type acApplicationPlan struct {
 	CustomApp              types.Set  `tfsdk:"custom_app"`
 	AppCategory            types.Set  `tfsdk:"app_category"`
 	CustomCategory         types.Set  `tfsdk:"custom_category"`
+	Group                  types.Set  `tfsdk:"group"`
+	MappedGroups           types.Set  `tfsdk:"mapped_groups"`
 	SanctionedAppsCategory types.Set  `tfsdk:"sanctioned_apps_category"`
 	Domain                 types.List `tfsdk:"domain"`
 	Fqdn                   types.List `tfsdk:"fqdn"`
@@ -316,7 +320,7 @@ func acApplicationSelectsSomething(
 		return false
 	}
 	return a.Application != nil || a.CustomApp != nil || a.AppCategory != nil ||
-		a.CustomCategory != nil || a.SanctionedAppsCategory != nil || len(a.ApplicationType) > 0
+		a.CustomCategory != nil || a.Group != nil || a.SanctionedAppsCategory != nil || len(a.ApplicationType) > 0
 }
 
 // acRequireApplicationSelection emits a friendly diagnostics error instead of
@@ -332,7 +336,7 @@ func acRequireApplicationSelection(
 	diags.AddError(
 		rulePath+".application selection required",
 		"The Cato API requires the application block to select exactly one of: "+
-			"application, custom_app, app_category, custom_category, sanctioned_apps_category or application_type. "+
+			"application, custom_app, app_category, custom_category, group, sanctioned_apps_category or application_type. "+
 			"Rules that match applications by attribute (compliance/security/risk/origin-country criteria) still "+
 			"need application_type (e.g. [\"CLOUD_APPLICATION\"]) plus application_criteria.",
 	)

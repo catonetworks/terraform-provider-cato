@@ -2,6 +2,8 @@
 package wfrule
 
 import (
+	"maps"
+
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -87,6 +89,8 @@ type PolicyPolicyWanFirewallPolicyRulesRuleApplication struct {
 	CustomApp              types.Set  `tfsdk:"custom_app" json:"custom_app,omitempty"`                             // []*PolicyPolicyWanFirewallPolicyRulesRuleApplicationCustomApp
 	AppCategory            types.Set  `tfsdk:"app_category" json:"app_category,omitempty"`                         // []*PolicyPolicyWanFirewallPolicyRulesRuleApplicationAppCategory
 	CustomCategory         types.Set  `tfsdk:"custom_category" json:"custom_category,omitempty"`                   // []*PolicyPolicyWanFirewallPolicyRulesRuleApplicationCustomCategory
+	Group                  types.Set  `tfsdk:"group" json:"group,omitempty"`                                       // Set of idname.Ref
+	MappedGroup            types.Set  `tfsdk:"mapped_groups"`                                                      // Set of idname.Ref
 	SanctionedAppsCategory types.Set  `tfsdk:"sanctioned_apps_category" json:"sanctioned_apps_category,omitempty"` // []*PolicyPolicyWanFirewallPolicyRulesRuleApplicationSanctionedAppsCategory
 	Domain                 types.List `tfsdk:"domain" json:"domain,omitempty"`
 	Fqdn                   types.List `tfsdk:"fqdn" json:"fqdn,omitempty"`
@@ -473,3 +477,25 @@ type HydrateWanAPITypes struct {
 	Create cato_models.WanFirewallAddRuleInput
 	Update cato_models.WanFirewallUpdateRuleInput
 }
+
+// The standalone rule exposes application groups. The embedded scope and cleanup
+// rules and Application Control still use the original WAN application shape.
+var wanApplicationWithGroupsAttrTypes = func() map[string]attr.Type {
+	attrs := maps.Clone(WanApplicationAttrTypes)
+	attrs["group"] = types.SetType{ElemType: idname.RefObjectType}
+	attrs["mapped_groups"] = types.SetType{ElemType: idname.RefObjectType}
+	return attrs
+}()
+
+var wanExceptionWithGroupsAttrTypes = func() map[string]attr.Type {
+	attrs := maps.Clone(WanExceptionAttrTypes)
+	attrs["application"] = types.ObjectType{AttrTypes: wanApplicationWithGroupsAttrTypes}
+	return attrs
+}()
+
+var wanRuleWithGroupsAttrTypes = func() map[string]attr.Type {
+	attrs := maps.Clone(WanFirewallRuleRuleAttrTypes)
+	attrs["application"] = types.ObjectType{AttrTypes: wanApplicationWithGroupsAttrTypes}
+	attrs["exceptions"] = types.SetType{ElemType: types.ObjectType{AttrTypes: wanExceptionWithGroupsAttrTypes}}
+	return attrs
+}()

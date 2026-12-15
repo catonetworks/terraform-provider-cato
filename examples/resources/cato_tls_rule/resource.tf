@@ -33,6 +33,9 @@ resource "cato_tls_rule" "TLSi_Phase_1" {
     rule = {
         action                       = "INSPECT"
         application                  = {
+            # On accounts with advanced groups, use group in place of custom_category.
+            # group = [{ name = "Approved Applications" }]
+            # For custom_category, terraform plan can suggest the group configuration from mapped_groups in state.
             custom_category = [
                 {
                     # id   = "12345"
@@ -70,6 +73,9 @@ resource "cato_tls_rule" "TLSi_Phase_2" {
     rule = {
         action                       = "INSPECT"
         application                  = {
+            # On accounts with advanced groups, use group in place of custom_category.
+            # group = [{ name = "Approved Applications" }]
+            # For custom_category, terraform plan can suggest the group configuration from mapped_groups in state.
             custom_category = [
                 {
                     id   = "37294"

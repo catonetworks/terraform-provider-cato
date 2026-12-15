@@ -19,6 +19,7 @@ import (
 	customservice "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/customservice"
 	idname "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/idname"
 	oldidname "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/oldidname"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy/categorygroup"
 	policyrule "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policyrule"
 	policyschedule "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policyschedule"
 	utils "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/utils"
@@ -26,10 +27,15 @@ import (
 
 // HydrateWanRuleAPI takes in the current state/plan along with context and returns the created
 // diagnostic data as well as cato API data used to either create or update WAN entries
-//
-//nolint:gocyclo,funlen
 func HydrateWanRuleAPI(ctx context.Context, plan Rule) (HydrateWanAPITypes, diag.Diagnostics) {
-	diags := []diag.Diagnostic{}
+	return hydrateWanRuleAPI(ctx, plan, types.Object{}, nil)
+}
+
+//nolint:gocyclo,funlen
+func hydrateWanRuleAPI(
+	ctx context.Context, plan Rule, prior types.Object, mapping categorygroup.Mapping,
+) (HydrateWanAPITypes, diag.Diagnostics) {
+	var diags diag.Diagnostics
 
 	hydrateAPIReturn := HydrateWanAPITypes{}
 	hydrateAPIReturn.Create = cato_models.WanFirewallAddRuleInput{}
@@ -778,7 +784,7 @@ func HydrateWanRuleAPI(ctx context.Context, plan Rule) (HydrateWanAPITypes, diag
 			ruleApplicationUpdateInput := &cato_models.WanFirewallApplicationUpdateInput{}
 
 			applicationInput := PolicyPolicyWanFirewallPolicyRulesRuleApplication{}
-			diags = append(diags, ruleInput.Application.As(ctx, &applicationInput, basetypes.ObjectAsOptions{})...)
+			diags = append(diags, decodeWanApplication(ctx, ruleInput.Application, &applicationInput)...)
 
 			// setting application IP
 			if !applicationInput.IP.IsUnknown() && !applicationInput.IP.IsNull() {
@@ -928,28 +934,12 @@ func HydrateWanRuleAPI(ctx context.Context, plan Rule) (HydrateWanAPITypes, diag
 			}
 
 			// setting application custom app category
-			if !applicationInput.CustomCategory.IsNull() {
-				elementsApplicationCustomCategoryInput := make([]types.Object, 0, len(applicationInput.CustomCategory.Elements()))
-				diags = append(diags, applicationInput.CustomCategory.ElementsAs(ctx, &elementsApplicationCustomCategoryInput, false)...)
-
-				var itemApplicationCustomCategoryInput PolicyPolicyWanFirewallPolicyRulesRuleApplicationCustomCategory
-				for _, item := range elementsApplicationCustomCategoryInput {
-					diags = append(diags, item.As(ctx, &itemApplicationCustomCategoryInput, basetypes.ObjectAsOptions{})...)
-
-					ObjectRefOutput, err := utils.TransformObjectRefInput(itemApplicationCustomCategoryInput)
-					if err != nil {
-						tflog.Error(ctx, err.Error())
-					}
-
-					ruleApplicationInput.CustomCategory = append(ruleApplicationInput.CustomCategory, &cato_models.CustomCategoryRefInput{
-						By:    cato_models.ObjectRefBy(ObjectRefOutput.By),
-						Input: ObjectRefOutput.Input,
-					})
-				}
-				ruleApplicationUpdateInput.CustomCategory = ruleApplicationInput.CustomCategory
-			} else {
-				ruleApplicationUpdateInput.CustomCategory = make([]*cato_models.CustomCategoryRefInput, 0)
-			}
+			ruleApplicationInput.CustomCategory, ruleApplicationInput.Group = mapping.MutationReferences(
+				ctx, applicationInput.CustomCategory, applicationInput.Group,
+				categorygroup.Application(prior), "rule.application.custom_category", &diags,
+			)
+			ruleApplicationUpdateInput.CustomCategory = ruleApplicationInput.CustomCategory
+			ruleApplicationUpdateInput.Group = ruleApplicationInput.Group
 
 			// setting application sanctioned apps category
 			if !applicationInput.SanctionedAppsCategory.IsNull() {
@@ -2060,7 +2050,7 @@ func HydrateWanRuleAPI(ctx context.Context, plan Rule) (HydrateWanAPITypes, diag
 					exceptionUpdateInput.Application = &cato_models.WanFirewallApplicationInput{}
 
 					exceptionApplicationInput := PolicyPolicyWanFirewallPolicyRulesRuleApplication{}
-					diags = append(diags, itemExceptionsInput.Application.As(ctx, &exceptionApplicationInput, basetypes.ObjectAsOptions{})...)
+					diags = append(diags, decodeWanApplication(ctx, itemExceptionsInput.Application, &exceptionApplicationInput)...)
 
 					// setting application IP
 					if !exceptionApplicationInput.IP.IsNull() {
@@ -2213,31 +2203,14 @@ func HydrateWanRuleAPI(ctx context.Context, plan Rule) (HydrateWanAPITypes, diag
 					}
 
 					// setting application custom app category
-					if !exceptionApplicationInput.CustomCategory.IsNull() {
-						elementsApplicationCustomCategoryInput := make([]types.Object, 0, len(exceptionApplicationInput.CustomCategory.Elements()))
-						diags = append(diags, exceptionApplicationInput.CustomCategory.ElementsAs(ctx, &elementsApplicationCustomCategoryInput, false)...)
-
-						var itemApplicationCustomCategoryInput PolicyPolicyWanFirewallPolicyRulesRuleApplicationCustomCategory
-						for _, item := range elementsApplicationCustomCategoryInput {
-							diags = append(diags, item.As(ctx, &itemApplicationCustomCategoryInput, basetypes.ObjectAsOptions{})...)
-
-							ObjectRefOutput, err := utils.TransformObjectRefInput(itemApplicationCustomCategoryInput)
-							if err != nil {
-								tflog.Error(ctx, err.Error())
-							}
-
-							exceptionAddInput.Application.CustomCategory = append(
-								exceptionAddInput.Application.CustomCategory,
-								&cato_models.CustomCategoryRefInput{
-									By:    cato_models.ObjectRefBy(ObjectRefOutput.By),
-									Input: ObjectRefOutput.Input,
-								},
-							)
-						}
-						exceptionUpdateInput.Application.CustomCategory = exceptionAddInput.Application.CustomCategory
-					} else {
-						exceptionUpdateInput.Application.CustomCategory = make([]*cato_models.CustomCategoryRefInput, 0)
-					}
+					categories, groups := mapping.MutationReferences(
+						ctx, exceptionApplicationInput.CustomCategory, exceptionApplicationInput.Group,
+						types.Object{}, "rule.exceptions.application.custom_category", &diags,
+					)
+					exceptionAddInput.Application.CustomCategory = categories
+					exceptionAddInput.Application.Group = groups
+					exceptionUpdateInput.Application.CustomCategory = exceptionAddInput.Application.CustomCategory
+					exceptionUpdateInput.Application.Group = exceptionAddInput.Application.Group
 
 					// setting application sanctioned apps category
 					if !exceptionApplicationInput.SanctionedAppsCategory.IsNull() {
@@ -2479,20 +2452,47 @@ func HydrateWanRuleAPI(ctx context.Context, plan Rule) (HydrateWanAPITypes, diag
 		}
 	}
 
+	if rootUpdateRule.Application == nil && categorygroup.Application(plan.Rule).IsNull() {
+		categories, groups := mapping.MutationReferences(
+			ctx, types.Set{}, types.Set{}, categorygroup.Application(prior), "rule.application.custom_category", &diags,
+		)
+		if categories != nil || groups != nil {
+			rootUpdateRule.Application = &cato_models.WanFirewallApplicationUpdateInput{CustomCategory: categories, Group: groups}
+		}
+	}
+
 	hydrateAPIReturn.Create.Rule = rootAddRule
 	hydrateAPIReturn.Update.Rule = rootUpdateRule
 
 	return hydrateAPIReturn, diags
 }
 
-//nolint:gocyclo,funlen
 func HydrateWanRuleState(
 	ctx context.Context,
 	state Rule,
 	currentRule *cato_go_sdk.Policy_Policy_WanFirewall_Policy_Rules_Rule,
 ) (PolicyPolicyWanFirewallPolicyRulesRule, diag.Diagnostics) {
+	return hydrateWanRuleState(ctx, state, currentRule, nil, nil, false)
+}
+
+//nolint:gocyclo,funlen // WAN Firewall rule hydration includes the rule and exceptions.
+func hydrateWanRuleState(
+	ctx context.Context,
+	state Rule,
+	currentRule *cato_go_sdk.Policy_Policy_WanFirewall_Policy_Rules_Rule,
+	mapping categorygroup.Mapping,
+	groups *categorygroup.RuleGroups,
+	withGroups bool,
+) (PolicyPolicyWanFirewallPolicyRulesRule, diag.Diagnostics) {
 	ruleInput := PolicyPolicyWanFirewallPolicyRulesRule{}
 	diags := make(diag.Diagnostics, 0)
+	appTypes, exceptionTypes := WanApplicationAttrTypes, WanExceptionAttrTypes
+	if withGroups {
+		appTypes, exceptionTypes = wanApplicationWithGroupsAttrTypes, wanExceptionWithGroupsAttrTypes
+	}
+	if groups == nil {
+		groups = &categorygroup.RuleGroups{}
+	}
 
 	// Handle case where state might be incomplete (e.g., during import)
 	// Try to extract existing state first, but don't fail if it's incomplete
@@ -2596,8 +2596,9 @@ func HydrateWanRuleState(
 	// /// /// /// /// end Rule -> Destination // /// /// /// /// /
 
 	// // /// /// /// / Rule -> Application // /// /// /// /// /
-	curRuleApplicationObj, diagstmp := types.ObjectValue(
-		WanApplicationAttrTypes,
+	curRuleApplicationObj, diagstmp := mapping.ApplicationState(
+		ctx, appTypes, categorygroup.Application(state.Rule),
+		categorygroup.GroupSet(ctx, groups.Application, &diags),
 		map[string]attr.Value{
 			"application":              idname.ParseIDNameSet(ctx, currentRule.Application.Application, &diags),
 			"custom_app":               idname.ParseIDNameSet(ctx, currentRule.Application.CustomApp, &diags),
@@ -2831,8 +2832,9 @@ func HydrateWanRuleState(
 			diags = append(diags, diagstmp...)
 
 			// // /// /// /// / Rule -> Exceptions -> Application // /// /// /// /// /
-			curExceptionApplicationObj, diagstmp := types.ObjectValue(
-				WanApplicationAttrTypes,
+			curExceptionApplicationObj, diagstmp := categorygroup.Mapping(nil).ApplicationState(
+				ctx, appTypes, types.Object{},
+				categorygroup.GroupSet(ctx, groups.Exceptions[ruleException.Name], &diags),
 				map[string]attr.Value{
 					"application":              idname.ParseIDNameSet(ctx, ruleException.Application.Application, &diags),
 					"custom_app":               idname.ParseIDNameSet(ctx, ruleException.Application.CustomApp, &diags),
@@ -2944,7 +2946,7 @@ func HydrateWanRuleState(
 
 			// Initialize Exception object with populated values
 			curException, diagstmp := types.ObjectValue(
-				WanExceptionAttrTypes,
+				exceptionTypes,
 				map[string]attr.Value{
 					"name":   types.StringValue(ruleException.Name),
 					"source": curExceptionSourceObj,
@@ -2965,12 +2967,12 @@ func HydrateWanRuleState(
 			diags = append(diags, diagstmp...)
 			exceptions = append(exceptions, curException)
 		}
-		curRuleExceptionsObj, diagstmp := types.SetValue(types.ObjectType{AttrTypes: WanExceptionAttrTypes}, exceptions)
+		curRuleExceptionsObj, diagstmp := types.SetValue(types.ObjectType{AttrTypes: exceptionTypes}, exceptions)
 		diags = append(diags, diagstmp...)
-		ruleInput.Exceptions = curRuleExceptionsObj
+		ruleInput.Exceptions = mapping.RestoreExceptionCategories(ctx, state.Rule, curRuleExceptionsObj, &diags)
 	} else {
 		// Use empty set instead of null to match schema expectations
-		curRuleExceptionsObj, diagstmp := types.SetValue(types.ObjectType{AttrTypes: WanExceptionAttrTypes}, []attr.Value{})
+		curRuleExceptionsObj, diagstmp := types.SetValue(types.ObjectType{AttrTypes: exceptionTypes}, []attr.Value{})
 		diags = append(diags, diagstmp...)
 		ruleInput.Exceptions = curRuleExceptionsObj
 	}
@@ -3102,7 +3104,7 @@ func convertCreateInput4(
 		}
 	}
 
-	resultRuleObject, diags = types.ObjectValueFrom(ctx, WanFirewallRuleRuleAttrTypes, ruleInputRead)
+	resultRuleObject, diags = types.ObjectValueFrom(ctx, wanRuleWithGroupsAttrTypes, ruleInputRead)
 	return resultRuleObject
 }
 
@@ -3197,7 +3199,7 @@ func convertUpdateInput4(
 		}
 	}
 
-	resultRuleObject, diags = types.ObjectValueFrom(ctx, WanFirewallRuleRuleAttrTypes, ruleInputRead)
+	resultRuleObject, diags = types.ObjectValueFrom(ctx, wanRuleWithGroupsAttrTypes, ruleInputRead)
 	return resultRuleObject
 }
 
@@ -3246,19 +3248,6 @@ func convertCreateValues(
 	}
 }
 
-// convertReadValues converts between the Terraform model and SDK values.
-func convertReadValues(
-	ctx context.Context,
-	state Rule,
-	priorDiags *diag.Diagnostics,
-) (resultRule PolicyPolicyWanFirewallPolicyRulesRule) {
-	diags := *priorDiags
-	defer func() { *priorDiags = diags }()
-	resultRule = PolicyPolicyWanFirewallPolicyRulesRule{}
-	diags = state.Rule.As(ctx, &resultRule, basetypes.ObjectAsOptions{})
-	return resultRule
-}
-
 // convertReadValues2 converts between the Terraform model and SDK values.
 func convertReadValues2(
 	priorRuleExist *bool,
@@ -3277,4 +3266,20 @@ func convertReadValues2(
 	if sp := ruleListItem.GetSubPolicy(); sp != nil && sp.GetID() != "" {
 		currentSubPolicyID = types.StringValue(sp.GetID())
 	}
+}
+
+func decodeWanApplication(
+	ctx context.Context, value types.Object, dest *PolicyPolicyWanFirewallPolicyRulesRuleApplication,
+) diag.Diagnostics {
+	attrs := value.Attributes()
+	if _, ok := attrs["group"]; !ok && attrs != nil {
+		attrs["group"] = types.SetNull(idname.RefObjectType)
+		attrs["mapped_groups"] = types.SetNull(idname.RefObjectType)
+		normalized, diags := types.ObjectValue(wanApplicationWithGroupsAttrTypes, attrs)
+		if diags.HasError() {
+			return diags
+		}
+		value = normalized
+	}
+	return value.As(ctx, dest, basetypes.ObjectAsOptions{})
 }

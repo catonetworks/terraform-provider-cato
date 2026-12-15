@@ -25,15 +25,32 @@ import (
 
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/planmodifiers"
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/idname"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy/categorygroup"
 	utils "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/utils"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/validators"
 )
 
 func (r *WanFwRuleResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	WfwSchema(ctx, req, resp)
+	resp.Schema.Description += categorygroup.GroupWriteFallbackDescription
+	rule := resp.Schema.Attributes["rule"].(schema.SingleNestedAttribute)
+	rule.Attributes["application"] = categorygroup.ApplicationSchema(
+		rule.Attributes["application"].(schema.SingleNestedAttribute), validators.CustomCategoryMigration(),
+	)
+	exceptions := rule.Attributes["exceptions"].(schema.SetNestedAttribute)
+	attrs := exceptions.NestedObject.Attributes
+	name := attrs["name"].(schema.StringAttribute)
+	name.Description += " If omitted, Terraform records any name returned by the API."
+	name.Computed = true
+	name.PlanModifiers = nil
+	attrs["name"] = name
+	attrs["application"] = categorygroup.ApplicationSchema(
+		attrs["application"].(schema.SingleNestedAttribute), validators.CustomCategoryMigration(),
+	)
 }
 
-// WfwSchema builds the cato_wf_rule schema. Exported so cato_wf_sub_policy can
-// reuse the exact rule schema for its embedded scope and cleanup rules.
+// WfwSchema builds the WAN Firewall rule schema shared with sub-policy scope
+// and cleanup rules. The standalone resource adds application groups.
 //
 //nolint:funlen // Full rule schema is kept together.
 func WfwSchema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {

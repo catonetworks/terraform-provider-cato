@@ -19,13 +19,16 @@ import (
 
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/planmodifiers"
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/idname"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy/categorygroup"
 	utils "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/utils"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/validators"
 )
 
 //nolint:funlen
 func (r *wanNetworkRuleResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "The `cato_wan_nw_rule` resource contains the configuration parameters necessary to add a rule to the WAN Network policy.",
+		Description: "The `cato_wan_nw_rule` resource contains the configuration parameters necessary to add a rule to the WAN Network policy." +
+			categorygroup.GroupWriteFallbackDescription,
 		Attributes: map[string]schema.Attribute{
 			"at": schema.SingleNestedAttribute{
 				Description: "Position of the rule in the policy",
@@ -360,7 +363,7 @@ func (r *wanNetworkRuleResource) Schema(_ context.Context, _ resource.SchemaRequ
 							},
 						},
 					},
-					"application": schema.SingleNestedAttribute{
+					"application": categorygroup.ApplicationSchema(schema.SingleNestedAttribute{
 						Description: "Application matching criteria",
 						Optional:    true,
 						Attributes: map[string]schema.Attribute{
@@ -395,7 +398,7 @@ func (r *wanNetworkRuleResource) Schema(_ context.Context, _ resource.SchemaRequ
 								NestedObject: schema.NestedAttributeObject{Attributes: idname.SchemaNameID("app_category")},
 							},
 							"custom_category": schema.SetNestedAttribute{
-								Description:   "Custom categories",
+								Description:   "Custom categories.",
 								Optional:      true,
 								Computed:      true,
 								PlanModifiers: []planmodifier.Set{idname.SetPlanModifier()},
@@ -501,7 +504,7 @@ func (r *wanNetworkRuleResource) Schema(_ context.Context, _ resource.SchemaRequ
 								},
 							},
 						},
-					},
+					}, validators.CustomCategoryMigration()),
 					"exceptions": schema.SetNestedAttribute{
 						Description: "The set of exceptions for the rule. Exceptions define when the rule will be ignored and the WAN Network evaluation will continue with the lower priority rules.",
 						Required:    false,
@@ -516,12 +519,10 @@ func (r *wanNetworkRuleResource) Schema(_ context.Context, _ resource.SchemaRequ
 						NestedObject: schema.NestedAttributeObject{
 							Attributes: map[string]schema.Attribute{
 								"name": schema.StringAttribute{
-									Description: "A unique name of the rule exception.",
+									Description: "A unique name of the rule exception. If omitted, Terraform records any name returned by the API.",
 									Required:    false,
 									Optional:    true,
-									PlanModifiers: []planmodifier.String{
-										stringplanmodifier.UseStateForUnknown(), // Avoid drift
-									},
+									Computed:    true,
 								},
 								"source": schema.SingleNestedAttribute{
 									Description: "Source traffic matching criteria for the exception.",
@@ -856,7 +857,7 @@ func (r *wanNetworkRuleResource) Schema(_ context.Context, _ resource.SchemaRequ
 										},
 									},
 								},
-								"application": schema.SingleNestedAttribute{
+								"application": categorygroup.ApplicationSchema(schema.SingleNestedAttribute{
 									Description: "Application matching criteria for the exception.",
 									Optional:    true,
 									Required:    false,
@@ -898,7 +899,7 @@ func (r *wanNetworkRuleResource) Schema(_ context.Context, _ resource.SchemaRequ
 											NestedObject: schema.NestedAttributeObject{Attributes: idname.SchemaNameID("app_category")},
 										},
 										"custom_category": schema.SetNestedAttribute{
-											Description:   "Custom Application Categories",
+											Description:   "Custom application categories.",
 											Required:      false,
 											Optional:      true,
 											Computed:      true,
@@ -1013,7 +1014,7 @@ func (r *wanNetworkRuleResource) Schema(_ context.Context, _ resource.SchemaRequ
 											},
 										},
 									},
-								},
+								}, validators.CustomCategoryMigration()),
 							},
 						},
 					},

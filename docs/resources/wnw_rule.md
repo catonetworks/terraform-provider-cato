@@ -4,11 +4,14 @@ page_title: "cato_wnw_rule Resource - terraform-provider-cato"
 subcategory: ""
 description: |-
   The cato_wan_nw_rule resource contains the configuration parameters necessary to add a rule to the WAN Network policy.
+  The provider retries the rule with its configured custom categories when a validation error identifies an application group derived from those categories.
 ---
 
 # cato_wnw_rule (Resource)
 
 The `cato_wan_nw_rule` resource contains the configuration parameters necessary to add a rule to the WAN Network policy.
+
+The provider retries the rule with its configured custom categories when a validation error identifies an application group derived from those categories.
 
 ## Example Usage
 
@@ -112,6 +115,9 @@ resource "cato_wnw_rule" "kitchen_sink" {
                     name = "Test Custom App"
                 },
             ]
+            # On accounts with advanced groups, use group in place of custom_category.
+            # group = [{ name = "Approved Applications" }]
+            # For custom_category, terraform plan can suggest the group configuration from mapped_groups in state.
             custom_category   = [
                 {
                     # id   = "27782"
@@ -267,6 +273,9 @@ resource "cato_wnw_rule" "kitchen_sink" {
                             name = "Test Custom App"
                         },
                     ]
+                    # On accounts with advanced groups, use group in place of custom_category.
+                    # group = [{ name = "Approved Applications" }]
+                    # For custom_category, terraform plan can suggest the group configuration from mapped_groups in state.
                     custom_category   = [
                         {
                             # id   = "27782"
@@ -605,12 +614,17 @@ Optional:
 - `app_category` (Attributes Set) Application categories (see [below for nested schema](#nestedatt--rule--application--app_category))
 - `application` (Attributes Set) Applications (see [below for nested schema](#nestedatt--rule--application--application))
 - `custom_app` (Attributes Set) Custom applications (see [below for nested schema](#nestedatt--rule--application--custom_app))
-- `custom_category` (Attributes Set) Custom categories (see [below for nested schema](#nestedatt--rule--application--custom_category))
+- `custom_category` (Attributes Set, Deprecated) Custom categories. The provider uses the original custom categories when a rule or exception category has no available group mapping. An update clears previously applied groups when it falls back to custom categories or removes the mapped criteria. On older policy schemas without the group field, updates keep the configured legacy custom categories. Removing the last legacy category clears it directly when there are no applied groups. When prior state contains matching mapped_groups, Terraform plan shows the replacement group configuration using the configured reference style (name or ID). With older state, run `terraform plan` with refresh enabled to recover the category-to-group pairings for mixed name and ID references. (see [below for nested schema](#nestedatt--rule--application--custom_category))
 - `custom_service` (Attributes List) Custom services (see [below for nested schema](#nestedatt--rule--application--custom_service))
 - `custom_service_ip` (Attributes List) Custom service IPs (see [below for nested schema](#nestedatt--rule--application--custom_service_ip))
 - `domain` (List of String) Domains
 - `fqdn` (List of String) Fully qualified domain names
+- `group` (Attributes Set) Group (see [below for nested schema](#nestedatt--rule--application--group))
 - `service` (Attributes Set) Services (see [below for nested schema](#nestedatt--rule--application--service))
+
+Read-Only:
+
+- `mapped_groups` (Attributes Set) groups matching custom_categories (see [below for nested schema](#nestedatt--rule--application--mapped_groups))
 
 <a id="nestedatt--rule--application--app_category"></a>
 ### Nested Schema for `rule.application.app_category`
@@ -686,6 +700,15 @@ Optional:
 
 
 
+<a id="nestedatt--rule--application--group"></a>
+### Nested Schema for `rule.application.group`
+
+Optional:
+
+- `id` (String) Group ID
+- `name` (String) Group name
+
+
 <a id="nestedatt--rule--application--service"></a>
 ### Nested Schema for `rule.application.service`
 
@@ -693,6 +716,15 @@ Optional:
 
 - `id` (String) service ID
 - `name` (String) service name
+
+
+<a id="nestedatt--rule--application--mapped_groups"></a>
+### Nested Schema for `rule.application.mapped_groups`
+
+Optional:
+
+- `id` (String) Mapped group ID
+- `name` (String) Mapped group name
 
 
 
@@ -893,7 +925,7 @@ Optional:
 
 - `application` (Attributes) Application matching criteria for the exception. (see [below for nested schema](#nestedatt--rule--exceptions--application))
 - `destination` (Attributes) Destination traffic matching criteria for the exception. (see [below for nested schema](#nestedatt--rule--exceptions--destination))
-- `name` (String) A unique name of the rule exception.
+- `name` (String) A unique name of the rule exception. If omitted, Terraform records any name returned by the API.
 - `source` (Attributes) Source traffic matching criteria for the exception. (see [below for nested schema](#nestedatt--rule--exceptions--source))
 
 <a id="nestedatt--rule--exceptions--application"></a>
@@ -904,12 +936,17 @@ Optional:
 - `app_category` (Attributes Set) Application Categories (see [below for nested schema](#nestedatt--rule--exceptions--application--app_category))
 - `application` (Attributes Set) Application defined for your account (see [below for nested schema](#nestedatt--rule--exceptions--application--application))
 - `custom_app` (Attributes Set) Custom Applications (see [below for nested schema](#nestedatt--rule--exceptions--application--custom_app))
-- `custom_category` (Attributes Set) Custom Application Categories (see [below for nested schema](#nestedatt--rule--exceptions--application--custom_category))
+- `custom_category` (Attributes Set, Deprecated) Custom application categories. The provider uses the original custom categories when a rule or exception category has no available group mapping. An update clears previously applied groups when it falls back to custom categories or removes the mapped criteria. On older policy schemas without the group field, updates keep the configured legacy custom categories. Removing the last legacy category clears it directly when there are no applied groups. When prior state contains matching mapped_groups, Terraform plan shows the replacement group configuration using the configured reference style (name or ID). With older state, run `terraform plan` with refresh enabled to recover the category-to-group pairings for mixed name and ID references. (see [below for nested schema](#nestedatt--rule--exceptions--application--custom_category))
 - `custom_service` (Attributes List) Custom services (see [below for nested schema](#nestedatt--rule--exceptions--application--custom_service))
 - `custom_service_ip` (Attributes List) Custom service IPs (see [below for nested schema](#nestedatt--rule--exceptions--application--custom_service_ip))
 - `domain` (List of String) Domain names matching criteria for the exception.
 - `fqdn` (List of String) Fully Qualified Domain Names matching criteria for the exception.
+- `group` (Attributes Set) Group (see [below for nested schema](#nestedatt--rule--exceptions--application--group))
 - `service` (Attributes Set) Services (see [below for nested schema](#nestedatt--rule--exceptions--application--service))
+
+Read-Only:
+
+- `mapped_groups` (Attributes Set) groups matching custom_categories (see [below for nested schema](#nestedatt--rule--exceptions--application--mapped_groups))
 
 <a id="nestedatt--rule--exceptions--application--app_category"></a>
 ### Nested Schema for `rule.exceptions.application.app_category`
@@ -985,6 +1022,15 @@ Optional:
 
 
 
+<a id="nestedatt--rule--exceptions--application--group"></a>
+### Nested Schema for `rule.exceptions.application.group`
+
+Optional:
+
+- `id` (String) Group ID
+- `name` (String) Group name
+
+
 <a id="nestedatt--rule--exceptions--application--service"></a>
 ### Nested Schema for `rule.exceptions.application.service`
 
@@ -992,6 +1038,15 @@ Optional:
 
 - `id` (String) service ID
 - `name` (String) service name
+
+
+<a id="nestedatt--rule--exceptions--application--mapped_groups"></a>
+### Nested Schema for `rule.exceptions.application.mapped_groups`
+
+Optional:
+
+- `id` (String) Mapped group ID
+- `name` (String) Mapped group name
 
 
 

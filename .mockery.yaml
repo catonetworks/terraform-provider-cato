@@ -332,3 +332,17 @@ packages:
         config:
           filename: AllocatedIPResourceClient.go
           structname: AllocatedIPResourceClient
+
+  github.com/catonetworks/terraform-provider-cato/internal/provider/policy/tls/tlsrule:
+    interfaces:
+      ResourceClient:
+        config:
+          filename: TLSInspectionRuleClient.go
+          structname: TLSInspectionRuleClient
+
+  github.com/catonetworks/terraform-provider-cato/internal/provider/policy/wan/wnwrule:
+    interfaces:
+      ResourceClient:
+        config:
+          filename: WanNetworkRuleClient.go
+          structname: WanNetworkRuleClient

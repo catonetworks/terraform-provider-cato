@@ -5,6 +5,7 @@ package if_rule
 import (
 	"bytes"
 	"fmt"
+	"os"
 	"regexp"
 	"testing"
 	"text/template"
@@ -88,6 +89,39 @@ func TestAccInternetFw_Simple(t *testing.T) {
 				),
 			},
 		},
+	})
+}
+
+func TestAccInternetFw_MappedDestinationGroup(t *testing.T) {
+	acc.SkipByEnv(t)
+	groupID := os.Getenv("CATO_ACC_APPLICATION_GROUP_ID")
+	categoryID := os.Getenv("CATO_ACC_APPLICATION_CUSTOM_CATEGORY_ID")
+	if groupID == "" || categoryID == "" {
+		t.Skip("Set CATO_ACC_APPLICATION_GROUP_ID and CATO_ACC_APPLICATION_CUSTOM_CATEGORY_ID to a mapped pair in the test account.")
+	}
+	acc.RequireLive(t)
+
+	const target = "cato_if_rule.mapped_group"
+	name := acc.GetRandName("if_rule_mapped_group")
+	config := func(destination string) string {
+		return acc.ProviderCfg() + fmt.Sprintf(`
+resource "cato_if_rule" "mapped_group" {
+  at = { position = "LAST_IN_POLICY" }
+  rule = {
+    name     = %q
+    enabled  = false
+    action   = "ALLOW"
+    source   = {}
+    tracking = { event = { enabled = true } }
+    destination = %s
+  }
+}
+`, name, destination)
+	}
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: acc.TestAccProtoV6ProviderFactories,
+		PreCheck:                 acc.CheckCMAVars(t),
+		Steps:                    acc.CC2AGRuleSteps(config, target, "rule.destination", categoryID, groupID),
 	})
 }
 
@@ -378,6 +412,7 @@ func TestAccInternetFw_Full(t *testing.T) {
 						map[string]string{"id": cfg.customApps[1].ID, "name": cfg.customApps[1].Name},
 					),
 					resource.TestCheckResourceAttr(res, "rule.destination.custom_category.#", "2"),
+					resource.TestCheckResourceAttr(res, "rule.destination.group.#", "0"),
 					resource.TestCheckTypeSetElemNestedAttrs(res, "rule.destination.custom_category.*",
 						map[string]string{"id": cfg.customCategories[0].ID, "name": cfg.customCategories[0].Name},
 					),
@@ -477,6 +512,7 @@ func TestAccInternetFw_Full(t *testing.T) {
 						map[string]string{"name": cfg.customApps[1].Name},
 					),
 					resource.TestCheckResourceAttr(res, "rule.exceptions.0.destination.custom_category.#", "2"),
+					resource.TestCheckResourceAttr(res, "rule.exceptions.0.destination.group.#", "0"),
 					resource.TestCheckTypeSetElemNestedAttrs(res, "rule.exceptions.*.destination.custom_category.*",
 						map[string]string{"id": cfg.customCategories[0].ID},
 					),

@@ -9,6 +9,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/stretchr/testify/require"
+
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/idname"
 )
 
 func TestInternetFirewallActionSchema(t *testing.T) {
@@ -49,4 +51,67 @@ func TestInternetFirewallActionSchema(t *testing.T) {
 			require.Equal(t, tc.wantError, response.Diagnostics.HasError(), "%v", response.Diagnostics)
 		})
 	}
+}
+
+func TestInternetFirewallDestinationCategoryOrGroup(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	s := GetInternetFwRuleSchema(ctx, t)
+	rule := s.Attributes["rule"].(schema.SingleNestedAttribute)
+	exception := rule.Attributes["exceptions"].(schema.SetNestedAttribute)
+	for _, test := range []struct {
+		name        string
+		destination schema.SingleNestedAttribute
+	}{
+		{name: "rule", destination: rule.Attributes["destination"].(schema.SingleNestedAttribute)},
+		{name: "exception", destination: exception.NestedObject.Attributes["destination"].(schema.SingleNestedAttribute)},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			category := test.destination.Attributes["custom_category"].(schema.SetNestedAttribute)
+			require.Equal(t, "Use 'group' instead", category.DeprecationMessage)
+			group := test.destination.Attributes["group"].(schema.SetNestedAttribute)
+			require.True(t, group.Optional && group.Computed)
+			require.NotEmpty(t, group.PlanModifiers)
+			require.Equal(t, types.SetType{ElemType: idname.RefObjectType}, group.GetType())
+			mapped := test.destination.Attributes["mapped_groups"].(schema.SetNestedAttribute)
+			require.True(t, mapped.Computed)
+			require.False(t, mapped.Optional || mapped.Required)
+			require.Equal(t, types.SetType{ElemType: idname.RefObjectType}, mapped.GetType())
+			for _, tc := range []struct {
+				name            string
+				category, group types.Set
+				conflict        bool
+			}{
+				{name: "empty", category: types.SetNull(idname.RefObjectType), group: emptyDestinationRefs(t)},
+				{name: "category", category: knownDestinationRefs(t), group: emptyDestinationRefs(t)},
+				{name: "group", category: emptyDestinationRefs(t), group: knownDestinationRefs(t)},
+				{name: "unknown", category: types.SetUnknown(idname.RefObjectType), group: knownDestinationRefs(t)},
+				{name: "both", category: knownDestinationRefs(t), group: knownDestinationRefs(t), conflict: true},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					t.Parallel()
+					attrs := emptyIfwDestinationObject().Attributes()
+					attrs["custom_category"], attrs["group"] = tc.category, tc.group
+					var resp validator.ObjectResponse
+					for _, v := range test.destination.Validators {
+						v.ValidateObject(ctx, validator.ObjectRequest{
+							ConfigValue: types.ObjectValueMust(IfwDestAttrTypes, attrs),
+						}, &resp)
+					}
+					require.Equal(t, tc.conflict, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
+				})
+			}
+		})
+	}
+}
+
+func knownDestinationRefs(t *testing.T) types.Set {
+	t.Helper()
+	return destinationWithRefs(t, "group", idname.Ref{ID: types.StringValue("ref-123")}).Attributes()["group"].(types.Set)
+}
+
+func emptyDestinationRefs(t *testing.T) types.Set {
+	t.Helper()
+	return destinationWithRefs(t, "group").Attributes()["group"].(types.Set)
 }

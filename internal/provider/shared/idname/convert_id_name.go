@@ -27,28 +27,31 @@ type idRefInputs interface {
 	}
 }
 
-// ParseIDName parses the ID reference object for the given type T and returns a Terraform Object value
-func ParseIDName[T idRefTypes](ctx context.Context, ref T, diags *diag.Diagnostics) types.Object {
-	type idn struct {
-		ID   string `json:"id" tfsdk:"id"`
-		Name string `json:"name" tfsdk:"name"`
-	}
+type idRefI interface {
+	GetName() string
+	GetID() string
+}
 
-	// make IDNameRefModel Object
-	obj, valueDiag := types.ObjectValueFrom(ctx, RefAttrTypes, idn(ref))
-	if utils.CheckErr(diags, valueDiag) {
-		return types.ObjectNull(RefAttrTypes)
-	}
-	return obj
+func ParseIDName(ctx context.Context, ref idRefI, diags *diag.Diagnostics) types.Object {
+	return ParseIDNameFields(ctx, ref.GetID(), ref.GetName(), diags)
 }
 
 // ParseIDNameFields projects a reference with additional metadata onto the Terraform ID/name object.
 func ParseIDNameFields(ctx context.Context, id, name string, diags *diag.Diagnostics) types.Object {
-	ref := struct {
-		ID   string `json:"id" graphql:"id"`
-		Name string `json:"name" graphql:"name"`
-	}{ID: id, Name: name}
-	return ParseIDName(ctx, ref, diags)
+	r := struct {
+		ID   string `json:"id" tfsdk:"id"`
+		Name string `json:"name" tfsdk:"name"`
+	}{
+		ID:   id,
+		Name: name,
+	}
+
+	// make IDNameRefModel Object
+	obj, valueDiag := types.ObjectValueFrom(ctx, RefAttrTypes, r)
+	if utils.CheckErr(diags, valueDiag) {
+		return types.ObjectNull(RefAttrTypes)
+	}
+	return obj
 }
 
 // ParseIDNameSet parses a set of ID reference objects for the given type T and returns a types.Set of Terraform Object values

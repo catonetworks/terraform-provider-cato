@@ -24,11 +24,46 @@ import (
 
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/planmodifiers"
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/idname"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy/categorygroup"
 	utils "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/utils"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/validators"
 )
 
+func (r *InternetFwRuleResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
+	IfwSchema(ctx, req, resp)
+	rule := resp.Schema.Attributes["rule"].(schema.SingleNestedAttribute)
+	addDestinationGroupSchema(rule.Attributes)
+	exceptions := rule.Attributes["exceptions"].(schema.SetNestedAttribute)
+	addDestinationGroupSchema(exceptions.NestedObject.Attributes)
+}
+
+func addDestinationGroupSchema(parent map[string]schema.Attribute) {
+	destination := parent["destination"].(schema.SingleNestedAttribute)
+	destination.Validators = append(destination.Validators, destinationCategoryOrGroupValidator{})
+	category := destination.Attributes["custom_category"].(schema.SetNestedAttribute)
+	category.DeprecationMessage = "Use 'group' instead"
+	category.Description += " Conflicts with group in the same destination. When every configured category has an available group mapping, " +
+		"the provider sends the corresponding groups and stores the custom categories in Terraform state. " +
+		categorygroup.MigrationDescription
+	category.PlanModifiers = append(category.PlanModifiers, validators.CustomCategoryMigration())
+	destination.Attributes["custom_category"] = category
+	destination.Attributes["group"] = schema.SetNestedAttribute{
+		Description:   "Advanced groups for this destination. Conflicts with custom_category in the same destination.",
+		Optional:      true,
+		Computed:      true,
+		Validators:    []validator.Set{setvalidator.SizeAtLeast(1)},
+		NestedObject:  schema.NestedAttributeObject{Attributes: idname.SchemaNameID("Group")},
+		PlanModifiers: []planmodifier.Set{idname.SetPlanModifier()},
+	}
+	destination.Attributes["mapped_groups"] = categorygroup.MappedGroupsAttribute()
+	destination.PlanModifiers = append(destination.PlanModifiers, categorygroup.EmptyMappedGroupsPlanModifier())
+	parent["destination"] = destination
+}
+
+// IfwSchema builds the shared schema for rules embedded in an Internet Firewall sub-policy.
+//
 //nolint:funlen,lll
-func (r *InternetFwRuleResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+func IfwSchema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "The `cato_if_rule` resource contains the configuration parameters necessary to add rule to the Internet Firewall. (check https://support.catonetworks.com/hc/en-us/articles/4413273486865-What-is-the-Cato-Internet-Firewall for more details). Documentation for the underlying API used in this resource can be found at [mutation.policy.internetFirewall.addRule()](https://api.catonetworks.com/documentation/#mutation-policy.internetFirewall.addRule).",
 		Attributes: map[string]schema.Attribute{
@@ -1262,8 +1297,4 @@ func (r *InternetFwRuleResource) Schema(_ context.Context, _ resource.SchemaRequ
 			},
 		},
 	}
-}
-
-func IfwSchema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
-	(&InternetFwRuleResource{}).Schema(ctx, req, resp)
 }

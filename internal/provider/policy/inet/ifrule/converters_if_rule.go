@@ -75,7 +75,7 @@ const (
 	defaultConnectionOriginAny = "ANY"
 )
 
-func appendObjectRefTransformError(diags []diag.Diagnostic, fieldPath string, err error) []diag.Diagnostic {
+func appendObjectRefTransformError(diags diag.Diagnostics, fieldPath string, err error) diag.Diagnostics {
 	return append(diags, diag.NewErrorDiagnostic(
 		"Invalid object reference",
 		fmt.Sprintf("Unable to convert %s into API reference: %v", fieldPath, err),
@@ -87,7 +87,7 @@ func appendObjectRefTransformError(diags []diag.Diagnostic, fieldPath string, er
 //
 //nolint:gocyclo,funlen
 func HydrateIfwRuleAPI(ctx context.Context, plan InternetFirewallRule) (HydrateIfwAPITypes, diag.Diagnostics) {
-	diags := []diag.Diagnostic{}
+	var diags diag.Diagnostics
 
 	hydrateAPIReturn := HydrateIfwAPITypes{}
 	hydrateAPIReturn.Create = cato_models.InternetFirewallAddRuleInput{}
@@ -542,8 +542,7 @@ func HydrateIfwRuleAPI(ctx context.Context, plan InternetFirewallRule) (HydrateI
 				IPAddressRangeContainer: make([]*cato_models.IPAddressRangeContainerRefInput, 0),
 			}
 
-			destinationInput := PolicyPolicyInternetFirewallPolicyRulesRuleDestination{}
-			diags = append(diags, ruleInput.Destination.As(ctx, &destinationInput, basetypes.ObjectAsOptions{})...)
+			destinationInput := decodeDestination(ctx, ruleInput.Destination, &diags)
 
 			// setting destination IP
 			if !destinationInput.IP.IsUnknown() && !destinationInput.IP.IsNull() {
@@ -727,6 +726,12 @@ func HydrateIfwRuleAPI(ctx context.Context, plan InternetFirewallRule) (HydrateI
 				ruleDestinationUpdateInput.CustomCategory = ruleDestinationInput.CustomCategory
 			} else {
 				ruleDestinationUpdateInput.CustomCategory = make([]*cato_models.CustomCategoryRefInput, 0)
+			}
+
+			groups := idname.PrepareIDNameSet[cato_models.GroupRefInput](ctx, destinationInput.Group, &diags)
+			if len(groups) > 0 {
+				ruleDestinationInput.Group = groups
+				ruleDestinationUpdateInput.Group = groups
 			}
 
 			// setting destination sanctioned apps category
@@ -1538,8 +1543,7 @@ func HydrateIfwRuleAPI(ctx context.Context, plan InternetFirewallRule) (HydrateI
 						IPAddressRangeContainer: make([]*cato_models.IPAddressRangeContainerRefInput, 0),
 					}
 
-					destinationInput := PolicyPolicyInternetFirewallPolicyRulesRuleDestination{}
-					diags = append(diags, itemExceptionsInput.Destination.As(ctx, &destinationInput, basetypes.ObjectAsOptions{})...)
+					destinationInput := decodeDestination(ctx, itemExceptionsInput.Destination, &diags)
 
 					// setting destination IP
 					if !destinationInput.IP.IsUnknown() && !destinationInput.IP.IsNull() {
@@ -1729,6 +1733,12 @@ func HydrateIfwRuleAPI(ctx context.Context, plan InternetFirewallRule) (HydrateI
 						exceptionUpdateInput.Destination.CustomCategory = exceptionAddInput.Destination.CustomCategory
 					} else {
 						exceptionUpdateInput.Destination.CustomCategory = make([]*cato_models.CustomCategoryRefInput, 0)
+					}
+
+					groups := idname.PrepareIDNameSet[cato_models.GroupRefInput](ctx, destinationInput.Group, &diags)
+					if len(groups) > 0 {
+						exceptionAddInput.Destination.Group = groups
+						exceptionUpdateInput.Destination.Group = groups
 					}
 
 					// setting destination sanctioned apps category
@@ -2020,14 +2030,39 @@ func HydrateIfwRuleAPI(ctx context.Context, plan InternetFirewallRule) (HydrateI
 	return hydrateAPIReturn, diags
 }
 
-//nolint:gocyclo,funlen
 func HydrateIfwRuleState(
 	ctx context.Context,
 	state InternetFirewallRule,
 	currentRule *cato_go_sdk.Policy_Policy_InternetFirewall_Policy_Rules_Rule,
 ) PolicyPolicyInternetFirewallPolicyRulesRule {
+	var diags diag.Diagnostics
+	return hydrateIfwRuleState(ctx, state, currentRule, destinationGroupState{}, &diags)
+}
+
+// HydrateIfwEmbeddedRuleState encodes a scope or cleanup rule using the sub-policy schema.
+func HydrateIfwEmbeddedRuleState(
+	ctx context.Context,
+	state InternetFirewallRule,
+	currentRule *cato_go_sdk.Policy_Policy_InternetFirewall_Policy_Rules_Rule,
+) (types.Object, diag.Diagnostics) {
+	var diags diag.Diagnostics
+	rule := hydrateIfwRuleState(ctx, state, currentRule, destinationGroupState{embedded: true}, &diags)
+	object, objectDiags := types.ObjectValueFrom(ctx, EmbeddedRuleAttrTypes, rule)
+	diags.Append(objectDiags...)
+	return object, diags
+}
+
+//nolint:funlen,gocyclo
+func hydrateIfwRuleState(
+	ctx context.Context,
+	state InternetFirewallRule,
+	currentRule *cato_go_sdk.Policy_Policy_InternetFirewall_Policy_Rules_Rule,
+	groupState destinationGroupState,
+	diagnostics *diag.Diagnostics,
+) PolicyPolicyInternetFirewallPolicyRulesRule {
 	ruleInput := PolicyPolicyInternetFirewallPolicyRulesRule{}
-	diags := make(diag.Diagnostics, 0)
+	var diags diag.Diagnostics
+	defer func() { diagnostics.Append(diags...) }()
 	stateRuleInput := PolicyPolicyInternetFirewallPolicyRulesRule{}
 	if !state.Rule.IsNull() && !state.Rule.IsUnknown() {
 		diagstmp := state.Rule.As(ctx, &stateRuleInput, basetypes.ObjectAsOptions{})
@@ -2139,13 +2174,18 @@ func HydrateIfwRuleState(
 	// /// /// /// /// End Rule -> deviceAttributes // /// /// /// /// /
 
 	// /// /// /// / Rule -> Destination // /// /// /// /// /
-	curRuleDestinationObj, diagstmp := types.ObjectValue(
-		IfwDestAttrTypes,
+	categories, groups, mappedGroups := groupState.references(
+		ctx, idname.ParseIDNameSet(ctx, currentRule.Destination.CustomCategory, &diags),
+		groupState.forRule(), stateRuleInput.Destination, &diags,
+	)
+	curRuleDestinationObj, diagstmp := groupState.destinationObject(
 		map[string]attr.Value{
 			"application":     idname.ParseIDNameSet(ctx, currentRule.Destination.Application, &diags),
 			"custom_app":      idname.ParseIDNameSet(ctx, currentRule.Destination.CustomApp, &diags),
 			"app_category":    idname.ParseIDNameSet(ctx, currentRule.Destination.AppCategory, &diags),
-			"custom_category": idname.ParseIDNameSet(ctx, currentRule.Destination.CustomCategory, &diags),
+			"custom_category": categories,
+			"group":           groups,
+			"mapped_groups":   mappedGroups,
 			"sanctioned_apps_category": idname.ParseIDNameSet(
 				ctx,
 				currentRule.Destination.SanctionedAppsCategory,
@@ -2310,13 +2350,19 @@ func HydrateIfwRuleState(
 			diags = append(diags, diagstmp...)
 
 			// Rule -> Exceptions -> Destination
-			curExceptionDestObj, diagstmp := types.ObjectValue(
-				IfwDestAttrTypes,
+			categories, groups, mappedGroups := groupState.references(
+				ctx, idname.ParseIDNameSet(ctx, ruleException.Destination.CustomCategory, &diags),
+				groupState.forException(ruleException.Name),
+				exceptionDestination(stateRuleInput.Exceptions, ruleException.Name), &diags,
+			)
+			curExceptionDestObj, diagstmp := groupState.destinationObject(
 				map[string]attr.Value{
 					"application":              idname.ParseIDNameSet(ctx, ruleException.Destination.Application, &diags),
 					"custom_app":               idname.ParseIDNameSet(ctx, ruleException.Destination.CustomApp, &diags),
 					"app_category":             idname.ParseIDNameSet(ctx, ruleException.Destination.AppCategory, &diags),
-					"custom_category":          idname.ParseIDNameSet(ctx, ruleException.Destination.CustomCategory, &diags),
+					"custom_category":          categories,
+					"group":                    groups,
+					"mapped_groups":            mappedGroups,
 					"sanctioned_apps_category": idname.ParseIDNameSet(ctx, ruleException.Destination.SanctionedAppsCategory, &diags),
 					"country":                  idname.ParseIDNameSet(ctx, ruleException.Destination.Country, &diags),
 					"domain": convert.ParseList(ctx, types.StringType, ruleException.Destination.Domain,
@@ -2404,19 +2450,19 @@ func HydrateIfwRuleState(
 			}
 
 			curException, diagstmp := types.ObjectValue(
-				IfwExceptionAttrTypes,
+				groupState.exceptionType().AttrTypes,
 				exceptionAttrs,
 			)
 			diags = append(diags, diagstmp...)
 			tflog.Warn(ctx, "hydrateIFRuleState() Created exception: "+fmt.Sprintf("%+v", curException))
 			exceptions = append(exceptions, curException)
 		}
-		curRuleExceptionsObj, diagstmp := types.SetValue(types.ObjectType{AttrTypes: IfwExceptionAttrTypes}, exceptions)
+		curRuleExceptionsObj, diagstmp := types.SetValue(groupState.exceptionType(), exceptions)
 		diags = append(diags, diagstmp...)
 		ruleInput.Exceptions = curRuleExceptionsObj
 	} else {
 		// Use empty set instead of null to match schema expectations
-		curRuleExceptionsObj, diagstmp := types.SetValue(types.ObjectType{AttrTypes: IfwExceptionAttrTypes}, []attr.Value{})
+		curRuleExceptionsObj, diagstmp := types.SetValue(groupState.exceptionType(), []attr.Value{})
 		diags = append(diags, diagstmp...)
 		ruleInput.Exceptions = curRuleExceptionsObj
 	}
@@ -2590,16 +2636,14 @@ func useStateExceptionDeviceAttributes(ctx context.Context, state InternetFirewa
 func internetFirewallRuleObjectFromResponse(
 	ctx context.Context,
 	plan InternetFirewallRule,
-	priorDiags *diag.Diagnostics,
+	diags *diag.Diagnostics,
 	currentRule *cato_go_sdk.Policy_Policy_InternetFirewall_Policy_Rules_Rule,
-) (resultRuleObject basetypes.ObjectValue) {
-	diags := *priorDiags
-	defer func() { *priorDiags = diags }()
-	ruleInputRead := HydrateIfwRuleState(ctx, plan, currentRule)
-	ruleInputRead.ID = types.StringValue(currentRule.ID)
-
-	resultRuleObject, diags = types.ObjectValueFrom(ctx, InternetFirewallRuleRuleAttrTypes, ruleInputRead)
-	return resultRuleObject
+	groups destinationGroupState,
+) types.Object {
+	rule := hydrateIfwRuleState(ctx, plan, currentRule, groups, diags)
+	obj, objectDiags := types.ObjectValueFrom(ctx, InternetFirewallRuleRuleAttrTypes, rule)
+	diags.Append(objectDiags...)
+	return obj
 }
 
 // convertReadState2 converts between the Terraform model and SDK values.
@@ -2678,22 +2722,6 @@ func convertUpdateInput(
 	resultRuleInput = PolicyPolicyInternetFirewallPolicyRulesRule{}
 	diags = plan.Rule.As(ctx, &resultRuleInput, basetypes.ObjectAsOptions{})
 	return resultInputMoveRule, resultRuleInput
-}
-
-// convertUpdateInput4 converts between the Terraform model and SDK values.
-func convertUpdateInput4(
-	ctx context.Context,
-	plan InternetFirewallRule,
-	priorDiags *diag.Diagnostics,
-	currentRule *cato_go_sdk.Policy_Policy_InternetFirewall_Policy_Rules_Rule,
-) (resultRuleObject basetypes.ObjectValue) {
-	diags := *priorDiags
-	defer func() { *priorDiags = diags }()
-	ruleInputRead := HydrateIfwRuleState(ctx, plan, currentRule)
-	ruleInputRead.ID = types.StringValue(currentRule.ID)
-
-	resultRuleObject, diags = types.ObjectValueFrom(ctx, InternetFirewallRuleRuleAttrTypes, ruleInputRead)
-	return resultRuleObject
 }
 
 // convertDeleteInput converts between the Terraform model and SDK values.

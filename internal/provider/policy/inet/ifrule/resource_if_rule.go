@@ -7,13 +7,16 @@ import (
 
 	cato_go_sdk "github.com/catonetworks/cato-go-sdk"
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	path "github.com/hashicorp/terraform-plugin-framework/path"
 	resource "github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	types "github.com/hashicorp/terraform-plugin-framework/types"
 	tflog "github.com/hashicorp/terraform-plugin-log/tflog"
 
 	catoclient "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/catoclient"
 	sharedpolicy "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy/categorygroup"
 	utils "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/utils"
 )
 
@@ -21,7 +24,12 @@ var (
 	_ resource.Resource                = &InternetFwRuleResource{}
 	_ resource.ResourceWithConfigure   = &InternetFwRuleResource{}
 	_ resource.ResourceWithImportState = &InternetFwRuleResource{}
+	_ resource.ResourceWithModifyPlan  = &InternetFwRuleResource{}
 )
+
+func (r *InternetFwRuleResource) ModifyPlan(_ context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	categorygroup.KeepMappedGroupsOnNoOp(req, resp)
+}
 
 type InternetFwRuleResource struct {
 	Client    *catoclient.Service
@@ -68,7 +76,7 @@ func (r *InternetFwRuleResource) ImportState(
 	resource.ImportStatePassthroughID(ctx, path.Root("rule").AtName("id"), req, resp)
 }
 
-//nolint:gocyclo,funlen
+//nolint:gocyclo
 func (r *InternetFwRuleResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan InternetFirewallRule
 	diags := req.Plan.Get(ctx, &plan)
@@ -79,6 +87,11 @@ func (r *InternetFwRuleResource) Create(ctx context.Context, req resource.Create
 
 	input, diags := HydrateIfwRuleAPI(ctx, plan)
 	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	mapping, readGroups := r.prepareDestinationGroups(ctx, plan.Rule, types.Object{}, &input, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -139,7 +152,7 @@ func (r *InternetFwRuleResource) Create(ctx context.Context, req resource.Create
 		}
 		return
 	}
-	effectiveRuleID := createRuleResponse.GetPolicy().GetInternetFirewall().GetAddRule().Rule.GetRule().ID
+	effectiveRuleID := createRuleResponse.GetPolicy().GetInternetFirewall().GetAddRule().GetRule().GetRule().GetID()
 
 	// Publishing new rule
 	tflog.Info(ctx, "publishing new rule")
@@ -158,55 +171,10 @@ func (r *InternetFwRuleResource) Create(ctx context.Context, req resource.Create
 		return
 	}
 
-	// Read rule and hydrate response to state. The mutation already succeeded
-	// and published at this point — retry transient backend failures instead of
-	// failing the operation, which would desync state from the live rule (a
-	// failed Create leaves the rule orphaned and the next apply collides with
-	// ruleNameAlreadyExists).
-	queryIfwPolicy := &cato_models.InternetFirewallPolicyInput{}
-	var body *cato_go_sdk.Policy
-	readErr := sharedpolicy.WithTransientReadRetry(ctx, "PolicyInternetFirewall post-mutation read", func() error {
-		var callErr error
-		body, callErr = r.resourceAPI().PolicyInternetFirewall(ctx, queryIfwPolicy, r.Client.AccountId)
-		return callErr
-	})
-	if readErr != nil {
-		resp.Diagnostics.AddError(
-			"Catov2 API PolicyInternetFirewall error",
-			readErr.Error(),
-		)
-		return
+	r.writeAppliedRuleState(ctx, plan, effectiveRuleID, readGroups, mapping, &resp.State, &resp.Diagnostics)
+	if resp.Private != nil {
+		categorygroup.Mapping(mapping).SaveMigrationMappings(ctx, resp.State, "destination", resp.Private, &resp.Diagnostics)
 	}
-
-	ruleList := body.GetPolicy().InternetFirewall.Policy.GetRules()
-	currentRule := &cato_go_sdk.Policy_Policy_InternetFirewall_Policy_Rules_Rule{}
-	// Get current rule from response by ID (created or adopted)
-	for _, ruleListItem := range ruleList {
-		if ruleListItem.GetRule().ID == effectiveRuleID {
-			currentRule = ruleListItem.GetRule()
-			break
-		}
-	}
-
-	tflog.Warn(ctx, "TFLOG_WARN_IFW_createRule.readResponse", map[string]interface{}{
-		"OUTPUT": utils.InterfaceToJSONString(currentRule),
-	})
-
-	// Hydrate ruleInput from api response
-	ruleObject := internetFirewallRuleObjectFromResponse(ctx, plan, &diags, currentRule)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	// Assign ruleObject to state
-	plan.Rule = ruleObject
-
-	diags = resp.State.Set(ctx, plan)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	resp.Diagnostics.Append(diags...)
 }
 
 func (r *InternetFwRuleResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -234,19 +202,25 @@ func (r *InternetFwRuleResource) Read(ctx context.Context, req resource.ReadRequ
 		return
 	}
 
-	ruleList := body.GetPolicy().InternetFirewall.Policy.GetRules()
+	if rule.ID.ValueString() == "" {
+		resp.Diagnostics.AddError("Invalid rule state", "The rule ID is missing from Terraform state.")
+		return
+	}
+
+	policy := body.GetPolicy().GetInternetFirewall()
+	if policy == nil {
+		resp.Diagnostics.AddError("Cannot read Internet Firewall rule", "The API response did not contain the policy.")
+		return
+	}
+	ruleList := policy.GetPolicy().GetRules()
 	ruleExist := false
 	currentRule := &cato_go_sdk.Policy_Policy_InternetFirewall_Policy_Rules_Rule{}
 	currentSubPolicyID := types.StringNull()
 	for _, ruleListItem := range ruleList {
-		if ruleListItem.GetRule().ID == rule.ID.ValueString() {
+		if ruleListItem.GetRule().GetID() == rule.ID.ValueString() {
 			convertReadValues(&ruleExist, &currentRule, &currentSubPolicyID, ruleListItem)
 
-			// Need to refresh STATE
-			resp.State.SetAttribute(
-				ctx,
-				path.Root("rule").AtName("id"),
-				ruleListItem.GetRule().ID)
+			break
 		}
 	}
 
@@ -261,9 +235,15 @@ func (r *InternetFwRuleResource) Read(ctx context.Context, req resource.ReadRequ
 		"OUTPUT": utils.InterfaceToJSONString(currentRule),
 	})
 
-	ruleInput := HydrateIfwRuleState(ctx, state, currentRule)
-	diags = resp.State.SetAttribute(ctx, path.Root("rule"), ruleInput)
-	resp.Diagnostics.Append(diags...)
+	groups := r.readCurrentDestinationGroups(ctx, state, currentRule.ID, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	ruleInput := hydrateIfwRuleState(ctx, state, currentRule, groups, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("rule"), ruleInput)...)
 
 	// Reflect the sub-policy that currently owns the rule so config drift forces
 	// replacement (sub_policy_id is immutable).
@@ -278,16 +258,14 @@ func (r *InternetFwRuleResource) Read(ctx context.Context, req resource.ReadRequ
 	diags = resp.State.SetAttribute(ctx, path.Root("at"), curAtObj)
 	resp.Diagnostics.Append(diags...)
 	resp.Diagnostics.Append(diagstmp...)
-	if resp.Diagnostics.HasError() {
-		return
+	if resp.Private != nil {
+		categorygroup.Mapping(groups.mapping).SaveMigrationMappings(ctx, resp.State, "destination", resp.Private, &resp.Diagnostics)
 	}
 }
 
-//nolint:funlen
 func (r *InternetFwRuleResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var plan InternetFirewallRule
-	diags := req.Plan.Get(ctx, &plan)
-	resp.Diagnostics.Append(diags...)
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -298,13 +276,30 @@ func (r *InternetFwRuleResource) Update(ctx context.Context, req resource.Update
 		return
 	}
 
+	var priorRule types.Object
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("rule"), &priorRule)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	mapping, readGroups := r.prepareDestinationGroups(ctx, plan.Rule, priorRule, &input, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	// setting input for moving rule
 	inputMoveRule, ruleInput := convertUpdateInput(ctx, plan, &diags, &resp.Diagnostics)
 	resp.Diagnostics.Append(diags...)
 
 	// settings other rule attributes
-	inputMoveRule.ID = *ruleInput.ID.ValueStringPointer()
-	input.Update.ID = *ruleInput.ID.ValueStringPointer()
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	inputMoveRule.ID = ruleInput.ID.ValueString()
+	if inputMoveRule.ID == "" {
+		resp.Diagnostics.AddError("Cannot update policy rule", "The rule ID is missing from the plan.")
+		return
+	}
+	input.Update.ID = inputMoveRule.ID
 
 	// Move rule
 	moveRule, err := r.resourceAPI().PolicyInternetFirewallMoveRule(
@@ -321,14 +316,9 @@ func (r *InternetFwRuleResource) Update(ctx context.Context, req resource.Update
 		return
 	}
 
-	// check for errors
-	if moveRule.Policy.InternetFirewall.MoveRule.Status != cato_models.PolicyMutationStatusSuccess {
-		for _, item := range moveRule.Policy.InternetFirewall.MoveRule.GetErrors() {
-			resp.Diagnostics.AddError(
-				"API Error Moving Rule Resource",
-				fmt.Sprintf("%s : %s", *item.ErrorCode, *item.ErrorMessage),
-			)
-		}
+	resultMove := moveRule.GetPolicy().GetInternetFirewall().GetMoveRule()
+	if err := sharedpolicy.MutationResult(resultMove.GetStatus(), resultMove.GetErrors()); err != nil {
+		resp.Diagnostics.AddError("Cannot move policy rule", err.Error())
 		return
 	}
 
@@ -351,14 +341,9 @@ func (r *InternetFwRuleResource) Update(ctx context.Context, req resource.Update
 		return
 	}
 
-	// check for errors
-	if updateRuleResponse.Policy.InternetFirewall.UpdateRule.Status != cato_models.PolicyMutationStatusSuccess {
-		for _, item := range updateRuleResponse.Policy.InternetFirewall.UpdateRule.GetErrors() {
-			resp.Diagnostics.AddError(
-				"API Error Update Resource",
-				fmt.Sprintf("%s : %s", *item.ErrorCode, *item.ErrorMessage),
-			)
-		}
+	resultUpdate := updateRuleResponse.GetPolicy().GetInternetFirewall().GetUpdateRule()
+	if err := sharedpolicy.MutationResult(resultUpdate.GetStatus(), resultUpdate.GetErrors()); err != nil {
+		resp.Diagnostics.AddError("Cannot update policy rule", err.Error())
 		return
 	}
 
@@ -379,52 +364,9 @@ func (r *InternetFwRuleResource) Update(ctx context.Context, req resource.Update
 		return
 	}
 
-	// Read rule and hydrate response to state. The mutation already succeeded
-	// and published at this point — retry transient backend failures instead of
-	// failing the operation, which would desync state from the live rule (a
-	// failed Create leaves the rule orphaned and the next apply collides with
-	// ruleNameAlreadyExists).
-	queryIfwPolicy := &cato_models.InternetFirewallPolicyInput{}
-	var body *cato_go_sdk.Policy
-	readErr := sharedpolicy.WithTransientReadRetry(ctx, "PolicyInternetFirewall post-mutation read", func() error {
-		var callErr error
-		body, callErr = r.resourceAPI().PolicyInternetFirewall(ctx, queryIfwPolicy, r.Client.AccountId)
-		return callErr
-	})
-	if readErr != nil {
-		resp.Diagnostics.AddError(
-			"Catov2 API PolicyInternetFirewall error",
-			readErr.Error(),
-		)
-		return
-	}
-
-	ruleList := body.GetPolicy().InternetFirewall.Policy.GetRules()
-	currentRule := &cato_go_sdk.Policy_Policy_InternetFirewall_Policy_Rules_Rule{}
-	// Get current rule from response by ID
-	for _, ruleListItem := range ruleList {
-		if ruleListItem.GetRule().ID == updateRuleResponse.GetPolicy().GetInternetFirewall().GetUpdateRule().Rule.GetRule().ID {
-			currentRule = ruleListItem.GetRule()
-			break
-		}
-	}
-	tflog.Warn(ctx, "TFLOG_WARN_IFW_createRule.readResponse", map[string]interface{}{
-		"OUTPUT": utils.InterfaceToJSONString(currentRule),
-	})
-
-	// Hydrate ruleInput from api response
-	ruleObject := convertUpdateInput4(ctx, plan, &diags, currentRule)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	// Assign ruleObject to state
-	plan.Rule = ruleObject
-
-	diags = resp.State.Set(ctx, plan)
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
+	r.writeAppliedRuleState(ctx, plan, input.Update.ID, readGroups, mapping, &resp.State, &resp.Diagnostics)
+	if resp.Private != nil {
+		categorygroup.Mapping(mapping).SaveMigrationMappings(ctx, resp.State, "destination", resp.Private, &resp.Diagnostics)
 	}
 }
 
@@ -472,4 +414,217 @@ func (r *InternetFwRuleResource) Delete(ctx context.Context, req resource.Delete
 		)
 		return
 	}
+}
+
+func (r *InternetFwRuleResource) prepareDestinationGroups(
+	ctx context.Context,
+	rule, priorRule types.Object,
+	input *HydrateIfwAPITypes,
+	diags *diag.Diagnostics,
+) (categoryGroupMapping, bool) {
+	mapping := categoryGroupMapping(categorygroup.ForRuleMutation(
+		ctx, r.resourceAPI(), r.Client.AccountId, rule, priorRule, "destination", diags,
+	))
+	if diags.HasError() {
+		return nil, false
+	}
+	groupClears := categorygroup.Mapping(mapping).GroupsToClear(rule, priorRule, "destination",
+		func(id string) categorygroup.AppliedGroups {
+			return r.appliedDestinationGroupRefs(ctx, id, diags)
+		})
+	if diags.HasError() {
+		return nil, false
+	}
+	if groupClears.Unsupported {
+		mapping = nil
+	}
+	usesMappedCategories := mapping != nil && ruleHasDestinationReferences(rule, "custom_category")
+	if usesMappedCategories {
+		mapping.apply(input, diags)
+	}
+	clearGroup, clearCategory := destinationClearFields(rule, priorRule, categorygroup.Mapping(mapping), groupClears)
+	prepareDestinationClears(input.Update.Rule, clearGroup, clearCategory)
+	prepareExceptionDestinationGroupClears(input.Update.Rule.Exceptions, groupClears.Exceptions)
+	prepareExceptionClears(input.Update.Rule, rule, priorRule)
+
+	return mapping, ruleHasDestinationReferences(rule, "group") || !groupClears.Unsupported &&
+		(clearGroup || len(groupClears.Exceptions) > 0 || usesMappedCategories || ruleHasDestinationReferences(priorRule, "group"))
+}
+
+func destinationClearFields(
+	plan, prior types.Object, mapping categorygroup.Mapping, clears categorygroup.GroupClears,
+) (group, category bool) {
+	destination, _ := plan.Attributes()["destination"].(types.Object)
+	previous, _ := prior.Attributes()["destination"].(types.Object)
+	if clears.Unsupported || clears.Rule.CustomCategory || destination.IsUnknown() ||
+		destinationHasReferences(destination, "custom_category") {
+		return clears.Rule.Group, clears.Rule.CustomCategory
+	}
+	if destinationHasReferences(destination, "group") {
+		return clears.Rule.Group, categorygroup.ReplacesCategoriesWithGroups(previous, true)
+	}
+	return clears.Rule.Group || mapping.ClearsGroups(previous), clears.Rule.CustomCategory || mapping.ClearsLegacyCategories(previous)
+}
+
+func prepareExceptionDestinationGroupClears(
+	exceptions []*cato_models.InternetFirewallRuleExceptionInput, clears map[int]categorygroup.ReferenceClear,
+) {
+	for index, exception := range exceptions {
+		fields, ok := clears[index]
+		if !ok {
+			continue
+		}
+		if exception.Destination == nil {
+			exception.Destination = &cato_models.InternetFirewallDestinationInput{}
+		}
+		fields.Apply(&exception.Destination.CustomCategory, &exception.Destination.Group)
+	}
+}
+
+func (r *InternetFwRuleResource) appliedDestinationGroupRefs(
+	ctx context.Context, id string, diags *diag.Diagnostics,
+) categorygroup.AppliedGroups {
+	rule, err := r.resourceAPI().PolicyInternetFirewallDestinationGroups(ctx, r.Client.AccountId, id)
+	if categorygroup.MatchesSchemaError(err, `Cannot query field "group" on type "InternetFirewallDestination".`) {
+		return categorygroup.AppliedGroups{Unsupported: true}
+	}
+	if err != nil {
+		diags.AddError("Cannot read Internet Firewall destination groups", err.Error())
+		return categorygroup.AppliedGroups{}
+	}
+	if rule == nil {
+		diags.AddError("Cannot read Internet Firewall destination groups", fmt.Sprintf("Rule %q was missing from the policy.", id))
+		return categorygroup.AppliedGroups{}
+	}
+	exceptions := make(map[string][]string, len(rule.Exceptions))
+	for _, exception := range rule.Exceptions {
+		if exception != nil && exception.Destination != nil {
+			exceptions[exception.Name] = append(exceptions[exception.Name], categorygroup.GroupRefIDs(exception.Destination.Group)...)
+		}
+	}
+	groups := categorygroup.AppliedGroups{Exceptions: exceptions}
+	if rule.Destination != nil {
+		groups.Rule = categorygroup.GroupRefIDs(rule.Destination.Group)
+	}
+	return groups
+}
+
+func prepareExceptionClears(update *cato_models.InternetFirewallUpdateRuleDataInput, plan, priorRule types.Object) {
+	exceptions, _ := plan.Attributes()["exceptions"].(types.Set)
+	priorExceptions, _ := priorRule.Attributes()["exceptions"].(types.Set)
+	if !exceptions.IsUnknown() && len(exceptions.Elements()) == 0 && len(priorExceptions.Elements()) > 0 {
+		update.Exceptions = []*cato_models.InternetFirewallRuleExceptionInput{}
+	}
+}
+
+func prepareDestinationClears(rule *cato_models.InternetFirewallUpdateRuleDataInput, clearGroup, clearCategory bool) {
+	if !clearGroup && !clearCategory {
+		return
+	}
+	if rule.Destination == nil {
+		rule.Destination = &cato_models.InternetFirewallDestinationUpdateInput{}
+	}
+	if clearGroup {
+		rule.Destination.Group = []*cato_models.GroupRefInput{}
+		if len(rule.Destination.CustomCategory) == 0 {
+			rule.Destination.CustomCategory = nil
+		}
+	}
+	if clearCategory {
+		rule.Destination.CustomCategory = []*cato_models.CustomCategoryRefInput{}
+	}
+}
+
+func (r *InternetFwRuleResource) writeAppliedRuleState(
+	ctx context.Context,
+	plan InternetFirewallRule,
+	ruleID string,
+	readGroups bool,
+	mapping categoryGroupMapping,
+	state *tfsdk.State,
+	diags *diag.Diagnostics,
+) {
+	if ruleID == "" {
+		diags.AddError("Cannot read applied Internet Firewall rule", "The API did not return a rule ID.")
+		return
+	}
+	// Retry transient reads after publishing to avoid leaving a live rule out of state.
+	api := r.resourceAPI()
+	var body *cato_go_sdk.Policy
+	err := sharedpolicy.WithTransientReadRetry(ctx, "PolicyInternetFirewall post-mutation read", func() error {
+		var err error
+		body, err = api.PolicyInternetFirewall(ctx, &cato_models.InternetFirewallPolicyInput{}, r.Client.AccountId)
+		return err
+	})
+	if err != nil {
+		diags.AddError("Catov2 API PolicyInternetFirewall error", err.Error())
+		return
+	}
+
+	for _, item := range body.GetPolicy().GetInternetFirewall().GetPolicy().GetRules() {
+		rule := item.GetRule()
+		if rule.GetID() != ruleID {
+			continue
+		}
+
+		groups := r.readAppliedDestinationGroups(ctx, ruleID, readGroups, mapping, diags)
+		if diags.HasError() {
+			return
+		}
+		plan.Rule = internetFirewallRuleObjectFromResponse(ctx, plan, diags, rule, groups)
+		if !diags.HasError() {
+			diags.Append(state.Set(ctx, plan)...)
+		}
+		return
+	}
+	diags.AddError("Internet Firewall rule not found", fmt.Sprintf("Rule %q was missing from the policy after publish.", ruleID))
+}
+
+func (r *InternetFwRuleResource) readAppliedDestinationGroups(
+	ctx context.Context, ruleID string, readGroups bool, mapping categoryGroupMapping, diags *diag.Diagnostics,
+) destinationGroupState {
+	if !readGroups {
+		return destinationGroupState{}
+	}
+	api := r.resourceAPI()
+	var rule *cato_models.InternetFirewallRule
+	err := sharedpolicy.WithTransientReadRetry(ctx, "Internet Firewall destination groups post-mutation read", func() error {
+		var err error
+		rule, err = api.PolicyInternetFirewallDestinationGroups(ctx, r.Client.AccountId, ruleID)
+		return err
+	})
+	if err != nil {
+		diags.AddError("Cannot read Internet Firewall destination groups", err.Error())
+	} else if rule == nil {
+		diags.AddError("Cannot read Internet Firewall destination groups", fmt.Sprintf("Rule %q was missing from the policy.", ruleID))
+	}
+	return destinationGroupState{rule: rule, mapping: mapping}
+}
+
+func (r *InternetFwRuleResource) readCurrentDestinationGroups(
+	ctx context.Context, state InternetFirewallRule, ruleID string, diags *diag.Diagnostics,
+) destinationGroupState {
+	hasCategories := ruleHasDestinationReferences(state.Rule, "custom_category")
+
+	api := r.resourceAPI()
+	var mapping categoryGroupMapping
+	if hasCategories {
+		mapping = categoryGroupMapping(categorygroup.Load(ctx, api, r.Client.AccountId, diags))
+		if diags.HasError() {
+			return destinationGroupState{}
+		}
+	}
+	rule, err := api.PolicyInternetFirewallDestinationGroups(ctx, r.Client.AccountId, ruleID)
+	if categorygroup.MatchesSchemaError(err, `Cannot query field "group" on type "InternetFirewallDestination".`) {
+		return destinationGroupState{mapping: mapping}
+	}
+	if err != nil {
+		diags.AddError("Cannot read Internet Firewall destination groups", err.Error())
+		return destinationGroupState{}
+	}
+	if rule == nil {
+		diags.AddError("Cannot read Internet Firewall destination groups", fmt.Sprintf("Rule %q was missing from the policy.", ruleID))
+	}
+
+	return destinationGroupState{rule: rule, mapping: mapping}
 }

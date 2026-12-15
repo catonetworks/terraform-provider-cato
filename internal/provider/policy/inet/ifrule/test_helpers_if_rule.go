@@ -68,6 +68,8 @@ func emptyIfwDestinationObject() types.Object {
 		"custom_app":               types.SetNull(idname.RefObjectType),
 		"app_category":             types.SetNull(idname.RefObjectType),
 		"custom_category":          types.SetNull(idname.RefObjectType),
+		"mapped_groups":            types.SetNull(idname.RefObjectType),
+		"group":                    types.SetNull(idname.RefObjectType),
 		"sanctioned_apps_category": types.SetNull(idname.RefObjectType),
 		"country":                  types.SetNull(idname.RefObjectType),
 		"domain":                   types.ListNull(types.StringType),
@@ -169,4 +171,16 @@ func InternetFirewallPolicyResponseWithRule(
 			},
 		},
 	}
+}
+
+func NewMinimalEmbeddedInternetFwRuleModel(ruleID string) InternetFirewallRule {
+	model := NewMinimalInternetFwRuleModel(ruleID)
+	attrs := model.Rule.Attributes()
+	destination := attrs["destination"].(types.Object).Attributes()
+	delete(destination, "group")
+	delete(destination, "mapped_groups")
+	attrs["destination"] = types.ObjectValueMust(EmbeddedRuleAttrTypes["destination"].(types.ObjectType).AttrTypes, destination)
+	attrs["exceptions"] = types.SetNull(EmbeddedRuleAttrTypes["exceptions"].(types.SetType).ElemType)
+	model.Rule = types.ObjectValueMust(EmbeddedRuleAttrTypes, attrs)
+	return model
 }

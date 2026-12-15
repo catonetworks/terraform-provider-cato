@@ -48,6 +48,8 @@ resource "cato_application_control_rule" "simple" {
             name = "Slack"
           },
         ]
+        # Use the group attribute in place of the application selector above.
+        # group = [{ name = "Approved applications" }]
       }
       tracking = {
         event = {
@@ -503,7 +505,7 @@ Optional:
 
 - `access_method` (Attributes List) Access method rows (see [below for nested schema](#nestedatt--rule--application_rule--access_method))
 - `action_config` (Attributes) Action configuration (e.g. user notifications) (see [below for nested schema](#nestedatt--rule--application_rule--action_config))
-- `application` (Attributes) Application matching (WAN-shaped object) (see [below for nested schema](#nestedatt--rule--application_rule--application))
+- `application` (Attributes) Application matching. Application Control accepts one selector. (see [below for nested schema](#nestedatt--rule--application_rule--application))
 - `application_activity` (Attributes List) Application activities to match (required for file/data rules when an application is specified) (see [below for nested schema](#nestedatt--rule--application_rule--application_activity))
 - `application_activity_satisfy` (String) How application activities are combined (ALL | ANY)
 - `application_criteria` (Attributes) Attribute-based application matching (compliance/security attributes, risk score, origin country, AI risk). Typically combined with application.application_type. Omitted attributes default to ANY. (see [below for nested schema](#nestedatt--rule--application_rule--application_criteria))
@@ -555,14 +557,19 @@ Optional:
 - `application` (Attributes Set) Predefined applications (logical OR within the set) (see [below for nested schema](#nestedatt--rule--application_rule--application--application))
 - `application_type` (List of String) Match applications by type instead of by reference (APPLICATION, CLOUD_APPLICATION, SERVICE). Combine with application_criteria on the rule to match by attributes (e.g. all CLOUD_APPLICATIONs supporting PCI DSS).
 - `custom_app` (Attributes Set) Custom applications (see [below for nested schema](#nestedatt--rule--application_rule--application--custom_app))
-- `custom_category` (Attributes Set) Custom categories (see [below for nested schema](#nestedatt--rule--application_rule--application--custom_category))
+- `custom_category` (Attributes Set, Deprecated) Custom categories The provider uses the original custom categories when a rule or exception category has no available group mapping. An update clears previously applied groups when it falls back to custom categories or removes the mapped criteria. On older policy schemas without the group field, updates keep the configured legacy custom categories. Removing the last legacy category clears it directly when there are no applied groups. When prior state contains matching mapped_groups, Terraform plan shows the replacement group configuration using the configured reference style (name or ID). With older state, run `terraform plan` with refresh enabled to recover the category-to-group pairings for mixed name and ID references. (see [below for nested schema](#nestedatt--rule--application_rule--application--custom_category))
 - `domain` (List of String) Second-level domains to match
 - `fqdn` (List of String) FQDNs to match
 - `global_ip_range` (Attributes Set) Global IP range objects (see [below for nested schema](#nestedatt--rule--application_rule--application--global_ip_range))
+- `group` (Attributes Set) Group (see [below for nested schema](#nestedatt--rule--application_rule--application--group))
 - `ip` (List of String) IPv4 addresses
 - `ip_range` (Attributes List) Inclusive IP ranges (see [below for nested schema](#nestedatt--rule--application_rule--application--ip_range))
 - `sanctioned_apps_category` (Attributes Set) Sanctioned cloud application categories (see [below for nested schema](#nestedatt--rule--application_rule--application--sanctioned_apps_category))
 - `subnet` (List of String) Subnets in CIDR notation
+
+Read-Only:
+
+- `mapped_groups` (Attributes Set) groups matching custom_categories (see [below for nested schema](#nestedatt--rule--application_rule--application--mapped_groups))
 
 <a id="nestedatt--rule--application_rule--application--app_category"></a>
 ### Nested Schema for `rule.application_rule.application.app_category`
@@ -609,6 +616,15 @@ Optional:
 - `name` (String) Global IP range name
 
 
+<a id="nestedatt--rule--application_rule--application--group"></a>
+### Nested Schema for `rule.application_rule.application.group`
+
+Optional:
+
+- `id` (String) Group ID
+- `name` (String) Group name
+
+
 <a id="nestedatt--rule--application_rule--application--ip_range"></a>
 ### Nested Schema for `rule.application_rule.application.ip_range`
 
@@ -625,6 +641,15 @@ Optional:
 
 - `id` (String) Sanctioned apps category ID
 - `name` (String) Sanctioned apps category name
+
+
+<a id="nestedatt--rule--application_rule--application--mapped_groups"></a>
+### Nested Schema for `rule.application_rule.application.mapped_groups`
+
+Optional:
+
+- `id` (String) Mapped group ID
+- `name` (String) Mapped group name
 
 
 
@@ -996,7 +1021,7 @@ Optional:
 
 - `access_method` (Attributes List) Access method rows (see [below for nested schema](#nestedatt--rule--data_rule--access_method))
 - `action_config` (Attributes) Action configuration (e.g. user notifications) (see [below for nested schema](#nestedatt--rule--data_rule--action_config))
-- `application` (Attributes) Application matching (WAN-shaped object) (see [below for nested schema](#nestedatt--rule--data_rule--application))
+- `application` (Attributes) Application matching. Application Control accepts one selector. (see [below for nested schema](#nestedatt--rule--data_rule--application))
 - `application_activity` (Attributes List) Application activities to match (required for file/data rules when an application is specified) (see [below for nested schema](#nestedatt--rule--data_rule--application_activity))
 - `application_activity_satisfy` (String) How application activities are combined (ALL | ANY)
 - `application_criteria` (Attributes) Attribute-based application matching (compliance/security attributes, risk score, origin country, AI risk). Typically combined with application.application_type. Omitted attributes default to ANY. (see [below for nested schema](#nestedatt--rule--data_rule--application_criteria))
@@ -1048,14 +1073,19 @@ Optional:
 - `application` (Attributes Set) Predefined applications (logical OR within the set) (see [below for nested schema](#nestedatt--rule--data_rule--application--application))
 - `application_type` (List of String) Match applications by type instead of by reference (APPLICATION, CLOUD_APPLICATION, SERVICE). Combine with application_criteria on the rule to match by attributes (e.g. all CLOUD_APPLICATIONs supporting PCI DSS).
 - `custom_app` (Attributes Set) Custom applications (see [below for nested schema](#nestedatt--rule--data_rule--application--custom_app))
-- `custom_category` (Attributes Set) Custom categories (see [below for nested schema](#nestedatt--rule--data_rule--application--custom_category))
+- `custom_category` (Attributes Set, Deprecated) Custom categories The provider uses the original custom categories when a rule or exception category has no available group mapping. An update clears previously applied groups when it falls back to custom categories or removes the mapped criteria. On older policy schemas without the group field, updates keep the configured legacy custom categories. Removing the last legacy category clears it directly when there are no applied groups. When prior state contains matching mapped_groups, Terraform plan shows the replacement group configuration using the configured reference style (name or ID). With older state, run `terraform plan` with refresh enabled to recover the category-to-group pairings for mixed name and ID references. (see [below for nested schema](#nestedatt--rule--data_rule--application--custom_category))
 - `domain` (List of String) Second-level domains to match
 - `fqdn` (List of String) FQDNs to match
 - `global_ip_range` (Attributes Set) Global IP range objects (see [below for nested schema](#nestedatt--rule--data_rule--application--global_ip_range))
+- `group` (Attributes Set) Group (see [below for nested schema](#nestedatt--rule--data_rule--application--group))
 - `ip` (List of String) IPv4 addresses
 - `ip_range` (Attributes List) Inclusive IP ranges (see [below for nested schema](#nestedatt--rule--data_rule--application--ip_range))
 - `sanctioned_apps_category` (Attributes Set) Sanctioned cloud application categories (see [below for nested schema](#nestedatt--rule--data_rule--application--sanctioned_apps_category))
 - `subnet` (List of String) Subnets in CIDR notation
+
+Read-Only:
+
+- `mapped_groups` (Attributes Set) groups matching custom_categories (see [below for nested schema](#nestedatt--rule--data_rule--application--mapped_groups))
 
 <a id="nestedatt--rule--data_rule--application--app_category"></a>
 ### Nested Schema for `rule.data_rule.application.app_category`
@@ -1102,6 +1132,15 @@ Optional:
 - `name` (String) Global IP range name
 
 
+<a id="nestedatt--rule--data_rule--application--group"></a>
+### Nested Schema for `rule.data_rule.application.group`
+
+Optional:
+
+- `id` (String) Group ID
+- `name` (String) Group name
+
+
 <a id="nestedatt--rule--data_rule--application--ip_range"></a>
 ### Nested Schema for `rule.data_rule.application.ip_range`
 
@@ -1118,6 +1157,15 @@ Optional:
 
 - `id` (String) Sanctioned apps category ID
 - `name` (String) Sanctioned apps category name
+
+
+<a id="nestedatt--rule--data_rule--application--mapped_groups"></a>
+### Nested Schema for `rule.data_rule.application.mapped_groups`
+
+Optional:
+
+- `id` (String) Mapped group ID
+- `name` (String) Mapped group name
 
 
 
@@ -1489,7 +1537,7 @@ Optional:
 
 - `access_method` (Attributes List) Access method rows (see [below for nested schema](#nestedatt--rule--file_rule--access_method))
 - `action_config` (Attributes) Action configuration (e.g. user notifications) (see [below for nested schema](#nestedatt--rule--file_rule--action_config))
-- `application` (Attributes) Application matching (WAN-shaped object) (see [below for nested schema](#nestedatt--rule--file_rule--application))
+- `application` (Attributes) Application matching. Application Control accepts one selector. (see [below for nested schema](#nestedatt--rule--file_rule--application))
 - `application_activity` (Attributes List) Application activities to match (required for file/data rules when an application is specified) (see [below for nested schema](#nestedatt--rule--file_rule--application_activity))
 - `application_activity_satisfy` (String) How application activities are combined (ALL | ANY)
 - `application_criteria` (Attributes) Attribute-based application matching (compliance/security attributes, risk score, origin country, AI risk). Typically combined with application.application_type. Omitted attributes default to ANY. (see [below for nested schema](#nestedatt--rule--file_rule--application_criteria))
@@ -1541,14 +1589,19 @@ Optional:
 - `application` (Attributes Set) Predefined applications (logical OR within the set) (see [below for nested schema](#nestedatt--rule--file_rule--application--application))
 - `application_type` (List of String) Match applications by type instead of by reference (APPLICATION, CLOUD_APPLICATION, SERVICE). Combine with application_criteria on the rule to match by attributes (e.g. all CLOUD_APPLICATIONs supporting PCI DSS).
 - `custom_app` (Attributes Set) Custom applications (see [below for nested schema](#nestedatt--rule--file_rule--application--custom_app))
-- `custom_category` (Attributes Set) Custom categories (see [below for nested schema](#nestedatt--rule--file_rule--application--custom_category))
+- `custom_category` (Attributes Set, Deprecated) Custom categories The provider uses the original custom categories when a rule or exception category has no available group mapping. An update clears previously applied groups when it falls back to custom categories or removes the mapped criteria. On older policy schemas without the group field, updates keep the configured legacy custom categories. Removing the last legacy category clears it directly when there are no applied groups. When prior state contains matching mapped_groups, Terraform plan shows the replacement group configuration using the configured reference style (name or ID). With older state, run `terraform plan` with refresh enabled to recover the category-to-group pairings for mixed name and ID references. (see [below for nested schema](#nestedatt--rule--file_rule--application--custom_category))
 - `domain` (List of String) Second-level domains to match
 - `fqdn` (List of String) FQDNs to match
 - `global_ip_range` (Attributes Set) Global IP range objects (see [below for nested schema](#nestedatt--rule--file_rule--application--global_ip_range))
+- `group` (Attributes Set) Group (see [below for nested schema](#nestedatt--rule--file_rule--application--group))
 - `ip` (List of String) IPv4 addresses
 - `ip_range` (Attributes List) Inclusive IP ranges (see [below for nested schema](#nestedatt--rule--file_rule--application--ip_range))
 - `sanctioned_apps_category` (Attributes Set) Sanctioned cloud application categories (see [below for nested schema](#nestedatt--rule--file_rule--application--sanctioned_apps_category))
 - `subnet` (List of String) Subnets in CIDR notation
+
+Read-Only:
+
+- `mapped_groups` (Attributes Set) groups matching custom_categories (see [below for nested schema](#nestedatt--rule--file_rule--application--mapped_groups))
 
 <a id="nestedatt--rule--file_rule--application--app_category"></a>
 ### Nested Schema for `rule.file_rule.application.app_category`
@@ -1595,6 +1648,15 @@ Optional:
 - `name` (String) Global IP range name
 
 
+<a id="nestedatt--rule--file_rule--application--group"></a>
+### Nested Schema for `rule.file_rule.application.group`
+
+Optional:
+
+- `id` (String) Group ID
+- `name` (String) Group name
+
+
 <a id="nestedatt--rule--file_rule--application--ip_range"></a>
 ### Nested Schema for `rule.file_rule.application.ip_range`
 
@@ -1611,6 +1673,15 @@ Optional:
 
 - `id` (String) Sanctioned apps category ID
 - `name` (String) Sanctioned apps category name
+
+
+<a id="nestedatt--rule--file_rule--application--mapped_groups"></a>
+### Nested Schema for `rule.file_rule.application.mapped_groups`
+
+Optional:
+
+- `id` (String) Mapped group ID
+- `name` (String) Mapped group name
 
 
 

@@ -2,6 +2,7 @@ package acrule
 
 import (
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
+	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -18,7 +19,9 @@ import (
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/planmodifiers"
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/applicationcontrol"
 	idname "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/idname"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy/categorygroup"
 	utils "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/utils"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/validators"
 )
 
 func applicationControlScheduleSchemaAttributes() map[string]schema.Attribute {
@@ -176,15 +179,7 @@ func applicationControlTypedRuleSchemaAttributes() map[string]schema.Attribute {
 				},
 			},
 		},
-		"application": schema.SingleNestedAttribute{
-			Description: "Application matching (WAN-shaped object)",
-			Optional:    true,
-			Computed:    true,
-			PlanModifiers: []planmodifier.Object{
-				objectplanmodifier.UseStateForUnknown(),
-			},
-			Attributes: wanApplicationSchemaAttributes(),
-		},
+		"application": applicationControlApplicationSchema(),
 		"application_activity": schema.ListNestedAttribute{
 			Description: "Application activities to match (required for file/data rules when an application is specified)",
 			Optional:    true,
@@ -491,4 +486,22 @@ func applicationControlTypedRuleSchemaAttributes() map[string]schema.Attribute {
 			},
 		},
 	}
+}
+
+func applicationControlApplicationSchema() schema.SingleNestedAttribute {
+	application := categorygroup.ApplicationSchema(schema.SingleNestedAttribute{
+		Description: "Application matching. Application Control accepts one selector.",
+		Optional:    true,
+		Computed:    true,
+		PlanModifiers: []planmodifier.Object{
+			objectplanmodifier.UseStateForUnknown(),
+		},
+		Attributes: wanApplicationSchemaAttributes(),
+	}, validators.CustomCategoryMigration())
+	for _, name := range []string{"custom_category", "group"} {
+		field := application.Attributes[name].(schema.SetNestedAttribute)
+		field.Validators = append(field.Validators, setvalidator.SizeAtMost(1))
+		application.Attributes[name] = field
+	}
+	return application
 }

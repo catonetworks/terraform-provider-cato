@@ -104,9 +104,7 @@ func hydrateCleanupState(
 ) (basetypes.ObjectValue, diag.Diagnostics) {
 	model.CleanupRuleID = types.StringValue(cleanup.GetID())
 	cleanupRule := ifrule.InternetFirewallRule{Rule: model.CleanupRule, At: model.At}
-	cleanupState := ifrule.HydrateIfwRuleState(ctx, cleanupRule, cleanup)
-	cleanupState.ID = types.StringValue(cleanup.GetID())
-	return types.ObjectValueFrom(ctx, ifrule.InternetFirewallRuleRuleAttrTypes, cleanupState)
+	return ifrule.HydrateIfwEmbeddedRuleState(ctx, cleanupRule, cleanup)
 }
 
 // ifwSubPolicyIDByName returns the id of the sub-policy with the given name that
@@ -154,7 +152,7 @@ func convertCreateInput(
 	scopeAttrs["action"] = types.StringValue(string(cato_models.InternetFirewallActionEnumAllow))
 	scopeAttrs["name"] = plan.Name
 	scopeAttrs["description"] = plan.Description
-	resultCreateScope, resultDiags = types.ObjectValue(ifrule.InternetFirewallRuleRuleAttrTypes, scopeAttrs)
+	resultCreateScope, resultDiags = types.ObjectValue(ifrule.EmbeddedRuleAttrTypes, scopeAttrs)
 	return resultCreateScope, resultDiags
 }
 
@@ -218,9 +216,7 @@ func internetFirewallSubPolicyStateFromPolicy(
 
 	plan.ID = types.StringValue(subID)
 	plan.ScopeRuleID = types.StringValue(scope.GetID())
-	scopeState := ifrule.HydrateIfwRuleState(ctx, scopeRule, scope)
-	scopeState.ID = types.StringValue(scope.GetID())
-	resultScopeObj, diags = types.ObjectValueFrom(ctx, ifrule.InternetFirewallRuleRuleAttrTypes, scopeState)
+	resultScopeObj, diags = ifrule.HydrateIfwEmbeddedRuleState(ctx, scopeRule, scope)
 	return resultScopeObj
 }
 
@@ -239,9 +235,7 @@ func convertReadState(
 	state.ScopeRuleID = types.StringValue(scope.GetID())
 
 	scopeRule := ifrule.InternetFirewallRule{Rule: state.Scope, At: state.At}
-	scopeState := ifrule.HydrateIfwRuleState(ctx, scopeRule, scope)
-	scopeState.ID = types.StringValue(scope.GetID())
-	resultScopeObj, resultDiags = types.ObjectValueFrom(ctx, ifrule.InternetFirewallRuleRuleAttrTypes, scopeState)
+	resultScopeObj, resultDiags = ifrule.HydrateIfwEmbeddedRuleState(ctx, scopeRule, scope)
 	return resultScopeObj, resultDiags
 }
 
@@ -261,9 +255,7 @@ func convertUpdateInput(
 		diagnostics.AddError("Scope Rule Not Found", "Sub-policy scope rule not found after update.")
 		return resultScopeObj
 	}
-	scopeState := ifrule.HydrateIfwRuleState(ctx, scopeRule, scope)
-	scopeState.ID = types.StringValue(scope.GetID())
-	resultScopeObj, diags = types.ObjectValueFrom(ctx, ifrule.InternetFirewallRuleRuleAttrTypes, scopeState)
+	resultScopeObj, diags = ifrule.HydrateIfwEmbeddedRuleState(ctx, scopeRule, scope)
 	return resultScopeObj
 }
 

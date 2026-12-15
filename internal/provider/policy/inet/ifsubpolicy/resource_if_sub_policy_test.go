@@ -276,7 +276,7 @@ func getIfSubPolicySchema(ctx context.Context, t *testing.T) schema.Schema {
 }
 
 func newIfSubPolicyModel(id string) InternetFirewallSubPolicy {
-	scope := ifrule.NewMinimalInternetFwRuleModel(id)
+	scope := ifrule.NewMinimalEmbeddedInternetFwRuleModel(id)
 	return InternetFirewallSubPolicy{
 		ID:          convert.NullableString(id),
 		Name:        types.StringValue("test-sub"),
@@ -288,7 +288,7 @@ func newIfSubPolicyModel(id string) InternetFirewallSubPolicy {
 		}),
 		Scope:         scope.Rule,
 		CleanupRuleID: types.StringNull(),
-		CleanupRule:   types.ObjectNull(ifrule.InternetFirewallRuleRuleAttrTypes),
+		CleanupRule:   types.ObjectNull(ifrule.EmbeddedRuleAttrTypes),
 	}
 }
 
@@ -451,18 +451,18 @@ func TestIfSubPolicyReadHydratesCleanup(t *testing.T) {
 }
 
 func TestCleanupNameConfigured(t *testing.T) {
-	if cleanupNameConfigured(types.ObjectNull(ifrule.InternetFirewallRuleRuleAttrTypes)) {
+	if cleanupNameConfigured(types.ObjectNull(ifrule.EmbeddedRuleAttrTypes)) {
 		t.Fatal("null object must not count as configured")
 	}
-	m := ifrule.NewMinimalInternetFwRuleModel("x")
+	m := ifrule.NewMinimalEmbeddedInternetFwRuleModel("x")
 	attrs := m.Rule.Attributes()
 	attrs["name"] = types.StringValue("Custom Cleanup Name")
-	obj := types.ObjectValueMust(ifrule.InternetFirewallRuleRuleAttrTypes, attrs)
+	obj := types.ObjectValueMust(ifrule.EmbeddedRuleAttrTypes, attrs)
 	if !cleanupNameConfigured(obj) {
 		t.Fatal("explicit name must count as configured")
 	}
 	attrs["name"] = types.StringNull()
-	obj = types.ObjectValueMust(ifrule.InternetFirewallRuleRuleAttrTypes, attrs)
+	obj = types.ObjectValueMust(ifrule.EmbeddedRuleAttrTypes, attrs)
 	if cleanupNameConfigured(obj) {
 		t.Fatal("null name must not count as configured")
 	}

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	cato_go_sdk "github.com/catonetworks/cato-go-sdk"
+	cato_models "github.com/catonetworks/cato-go-sdk/models"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -16,6 +17,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/mocks"
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/apperror"
@@ -481,6 +483,14 @@ func TestInternetFwRuleReadSuccess(t *testing.T) {
 		Return(InternetFirewallPolicyResponseWithRule(MinimalAPIRule("updated-name", 11)), nil).
 		Once()
 
+	mockClient.EXPECT().PolicyInternetFirewallDestinationGroups(mock.Anything, "account-123", "rule-123").
+		Return(&cato_models.InternetFirewallRule{
+			ID: "rule-123",
+			Destination: &cato_models.InternetFirewallDestination{
+				Group: []*cato_models.GroupRef{{ID: "added-group", Name: "Added outside Terraform"}},
+			},
+		}, nil).Once()
+
 	r := &InternetFwRuleResource{
 		Client:    &catoclient.Service{AccountId: "account-123"},
 		IfwClient: mockClient,
@@ -495,6 +505,12 @@ func TestInternetFwRuleReadSuccess(t *testing.T) {
 	}
 
 	assertRuleState(ctx, t, resp.State, "rule-123", "updated-name")
+	var got InternetFirewallRule
+	require.Empty(t, resp.State.Get(ctx, &got))
+	destination := got.Rule.Attributes()["destination"].(types.Object)
+	assertStateDestinationRefs(t, destination, "group", destinationReferencePair{
+		groupID: "added-group", groupName: "Added outside Terraform",
+	}, false)
 }
 
 func TestInternetFwRuleUpdate(t *testing.T) {
@@ -531,7 +547,7 @@ func TestInternetFwRuleUpdateSuccess(t *testing.T) {
 
 	mockClient.EXPECT().
 		PolicyInternetFirewallMoveRule(mock.Anything, mock.Anything, mock.Anything, "account-123").
-		Return(successfulMoveRuleResponse("rule-123"), nil).
+		Return(successfulMoveRuleResponse(), nil).
 		Once()
 	mockClient.EXPECT().
 		PolicyInternetFirewallUpdateRule(mock.Anything, mock.Anything, mock.Anything, "account-123").
@@ -642,17 +658,12 @@ func ifwDeviceAttributesObject(categories []string) types.Object {
 	})
 }
 
-func successfulMoveRuleResponse(ruleID string) *cato_go_sdk.PolicyInternetFirewallMoveRule {
+func successfulMoveRuleResponse() *cato_go_sdk.PolicyInternetFirewallMoveRule {
 	return &cato_go_sdk.PolicyInternetFirewallMoveRule{
 		Policy: cato_go_sdk.PolicyInternetFirewallMoveRule_Policy{
 			InternetFirewall: &cato_go_sdk.PolicyInternetFirewallMoveRule_Policy_InternetFirewall{
 				MoveRule: cato_go_sdk.PolicyInternetFirewallMoveRule_Policy_InternetFirewall_MoveRule{
 					Status: "SUCCESS",
-					Rule: &cato_go_sdk.PolicyInternetFirewallMoveRule_Policy_InternetFirewall_MoveRule_Rule{
-						Rule: cato_go_sdk.PolicyInternetFirewallMoveRule_Policy_InternetFirewall_MoveRule_Rule_Rule{
-							ID: ruleID,
-						},
-					},
 				},
 			},
 		},

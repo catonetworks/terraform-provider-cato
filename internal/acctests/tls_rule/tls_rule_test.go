@@ -5,6 +5,7 @@ package tls_rule
 import (
 	"bytes"
 	"fmt"
+	"os"
 	"testing"
 	"text/template"
 
@@ -65,6 +66,27 @@ func TestAccTlsRule_Simple(t *testing.T) {
 	})
 }
 
+func TestAccTlsRule_ApplicationGroup(t *testing.T) {
+	acc.SkipByEnv(t)
+	groupID := os.Getenv("CATO_ACC_APPLICATION_GROUP_ID")
+	categoryID := os.Getenv("CATO_ACC_APPLICATION_CUSTOM_CATEGORY_ID")
+	if groupID == "" && categoryID == "" {
+		t.Skip("Set a group fixture for application group support or a category fixture for legacy fallback.")
+	}
+	acc.RequireLive(t)
+
+	cfg := newTLSRuleCfg(t)
+	const target = "cato_tls_rule.simple"
+	config := func(application string) string {
+		return cfg.prepareTfCfg(map[string]any{"Name": cfg.resName, "Application": application, "Enabled": false}, tlsRuleSimpleTFs[0])
+	}
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: acc.TestAccProtoV6ProviderFactories,
+		PreCheck:                 acc.CheckCMAVars(t),
+		Steps:                    acc.CC2AGRuleSteps(config, target, "rule.application", categoryID, groupID),
+	})
+}
+
 type tlsRuleCfg struct {
 	resName string
 	t       *testing.T
@@ -93,7 +115,9 @@ func (p tlsRuleCfg) prepareTfCfg(data map[string]any, tmplText string) string {
 
 func (p tlsRuleCfg) getTfConfigSimple(index int) string {
 	data := map[string]any{
-		"Name": p.resName,
+		"Name":        p.resName,
+		"Application": "{}",
+		"Enabled":     true,
 	}
 	return p.prepareTfCfg(data, tlsRuleSimpleTFs[index])
 }
@@ -105,12 +129,12 @@ var tlsRuleSimpleTFs = []string{
 		}
 		rule = {
 			name                         = "{{ .Name }}"
-			enabled                      = true
+			enabled                      = {{ .Enabled }}
 			action                       = "INSPECT"
 			connection_origin            = "ANY"
 			untrusted_certificate_action = "ALLOW"
 			source                       = {}
-			application                  = {}
+			application                  = {{ .Application }}
 		}
 	}
 	`,

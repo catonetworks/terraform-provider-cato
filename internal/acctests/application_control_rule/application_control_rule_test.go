@@ -5,14 +5,88 @@ package application_control_rule
 import (
 	"bytes"
 	"fmt"
+	"os"
 	"testing"
 	"text/template"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
 	"github.com/catonetworks/terraform-provider-cato/internal/accmock"
 	"github.com/catonetworks/terraform-provider-cato/internal/acctests/acc"
 )
+
+func TestAccApplicationControlRule_MappedApplicationGroup(t *testing.T) {
+	acc.SkipByEnv(t)
+	groupID := os.Getenv("CATO_ACC_APPLICATION_GROUP_ID")
+	categoryID := os.Getenv("CATO_ACC_APPLICATION_CUSTOM_CATEGORY_ID")
+	if groupID == "" || categoryID == "" {
+		t.Skip("Set CATO_ACC_APPLICATION_GROUP_ID and CATO_ACC_APPLICATION_CUSTOM_CATEGORY_ID to a mapped pair in the test account.")
+	}
+	acc.RequireLive(t)
+	client := acc.GetClient(t)
+	name := acc.GetRandName("ac_rule_mapped_group")
+	const target = "cato_application_control_rule.mapped_group"
+	const criteria = "rule.application_rule.application"
+	config := func(application string) string {
+		return acc.ProviderCfg() + fmt.Sprintf(`
+resource "cato_application_control_rule" "mapped_group" {
+  at = { position = "LAST_IN_POLICY" }
+  rule = {
+    name = %q
+    enabled = false
+    rule_type = "APPLICATION"
+    application_rule = {
+      action = "ALLOW"
+      severity = "LOW"
+      source = {}
+      tracking = { event = { enabled = false } }
+      application = %s
+    }
+  }
+}
+`, name, application)
+	}
+	published := func(wantGroup, wantApp string) resource.TestCheckFunc {
+		return func(*terraform.State) error {
+			policy, err := client.ApplicationControlPolicy(t.Context(), acc.CatoAccountID, nil)
+			if err != nil {
+				return err
+			}
+			for _, row := range policy.GetPolicy().GetApplicationControl().GetPolicy().GetRules() {
+				rule := row.GetRule()
+				if rule.GetName() != name {
+					continue
+				}
+				app := rule.GetApplicationRule().GetApplication()
+				if app.GetGroup().GetID() != wantGroup || app.GetApplication().GetID() != wantApp || app.GetCustomCategory() != nil {
+					return fmt.Errorf("unexpected published selectors: group %q, application %q, custom category %q",
+						app.GetGroup().GetID(), app.GetApplication().GetID(), app.GetCustomCategory().GetID())
+				}
+				return nil
+			}
+			return fmt.Errorf("test rule %q is missing from the published policy", name)
+		}
+	}
+	steps := acc.CC2AGRuleSteps(func(value string) string {
+		if value == "{}" {
+			value = `{ application = [{ id = "slack" }] }`
+		}
+		return config(value)
+	}, target, criteria, categoryID, groupID)
+	for i := range steps {
+		if i >= len(steps)-2 {
+			steps[i].Check = resource.ComposeTestCheckFunc(steps[i].Check, published("", "slack"))
+		} else {
+			steps[i].Check = resource.ComposeTestCheckFunc(steps[i].Check, published(groupID, ""))
+		}
+	}
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: acc.TestAccProtoV6ProviderFactories,
+		PreCheck:                 acc.CheckCMAVars(t),
+		Steps:                    steps,
+	})
+}
 
 // TestAccApplicationControlRule_Application tests a full create/import/update lifecycle
 // for an APPLICATION-type Application Control rule.

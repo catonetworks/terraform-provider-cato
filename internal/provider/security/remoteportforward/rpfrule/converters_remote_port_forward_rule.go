@@ -542,7 +542,7 @@ func parseRead(
 	model := RuleModel{}
 	model.Description = types.StringValue(value.Description)
 	model.Enabled = types.BoolValue(value.Enabled)
-	model.ExternalIP = idname.ParseIDName(ctx, value.ExternalIP, diags)
+	model.ExternalIP = idname.ParseIDName(ctx, &value.ExternalIP, diags)
 	model.ExternalPortRange = parseReadExternalPortRange(ctx, &value.ExternalPortRange, diags)
 	model.ForwardIcmp = types.BoolValue(value.ForwardICMP)
 	model.ID = types.StringValue(value.ID)
@@ -695,7 +695,7 @@ func parseAdd(
 	model := RuleModel{}
 	model.Description = types.StringValue(value.Description)
 	model.Enabled = types.BoolValue(value.Enabled)
-	model.ExternalIP = idname.ParseIDName(ctx, value.ExternalIP, diags)
+	model.ExternalIP = idname.ParseIDName(ctx, &value.ExternalIP, diags)
 	model.ExternalPortRange = parseAddExternalPortRange(ctx, &value.ExternalPortRange, diags)
 	model.ForwardIcmp = types.BoolValue(value.ForwardICMP)
 	model.ID = types.StringValue(value.ID)
@@ -848,7 +848,7 @@ func parseUpdate(
 	model := RuleModel{}
 	model.Description = types.StringValue(value.Description)
 	model.Enabled = types.BoolValue(value.Enabled)
-	model.ExternalIP = idname.ParseIDName(ctx, value.ExternalIP, diags)
+	model.ExternalIP = idname.ParseIDName(ctx, &value.ExternalIP, diags)
 	model.ExternalPortRange = parseUpdateExternalPortRange(ctx, &value.ExternalPortRange, diags)
 	model.ForwardIcmp = types.BoolValue(value.ForwardICMP)
 	model.ID = types.StringValue(value.ID)
@@ -1001,7 +1001,7 @@ func parseMove(
 	model := RuleModel{}
 	model.Description = types.StringValue(value.Description)
 	model.Enabled = types.BoolValue(value.Enabled)
-	model.ExternalIP = idname.ParseIDName(ctx, value.ExternalIP, diags)
+	model.ExternalIP = idname.ParseIDName(ctx, &value.ExternalIP, diags)
 	model.ExternalPortRange = parseMoveExternalPortRange(ctx, &value.ExternalPortRange, diags)
 	model.ForwardIcmp = types.BoolValue(value.ForwardICMP)
 	model.ID = types.StringValue(value.ID)

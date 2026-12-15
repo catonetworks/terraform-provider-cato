@@ -11,6 +11,8 @@ import (
 	cato_go_sdk "github.com/catonetworks/cato-go-sdk"
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
 	mock "github.com/stretchr/testify/mock"
+
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy/categorygroup"
 )
 
 // NewWanFirewallRuleClient creates a new instance of WanFirewallRuleClient. It also registers a testing interface on the mock and a cleanup function to assert the mocks expectations.
@@ -38,6 +40,95 @@ type WanFirewallRuleClient_Expecter struct {
 
 func (_m *WanFirewallRuleClient) EXPECT() *WanFirewallRuleClient_Expecter {
 	return &WanFirewallRuleClient_Expecter{mock: &_m.Mock}
+}
+
+// GroupsCustomCategoryToGroupsMapping provides a mock function for the type WanFirewallRuleClient
+func (_mock *WanFirewallRuleClient) GroupsCustomCategoryToGroupsMapping(context1 context.Context, s string, pagingInput cato_models.PagingInput, requestInterceptors ...clientv2.RequestInterceptor) (*cato_go_sdk.GroupsCustomCategoryToGroupsMapping, error) {
+	var tmpRet mock.Arguments
+	if len(requestInterceptors) > 0 {
+		tmpRet = _mock.Called(context1, s, pagingInput, requestInterceptors)
+	} else {
+		tmpRet = _mock.Called(context1, s, pagingInput)
+	}
+	ret := tmpRet
+
+	if len(ret) == 0 {
+		panic("no return value specified for GroupsCustomCategoryToGroupsMapping")
+	}
+
+	var r0 *cato_go_sdk.GroupsCustomCategoryToGroupsMapping
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, cato_models.PagingInput, ...clientv2.RequestInterceptor) (*cato_go_sdk.GroupsCustomCategoryToGroupsMapping, error)); ok {
+		return returnFunc(context1, s, pagingInput, requestInterceptors...)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, cato_models.PagingInput, ...clientv2.RequestInterceptor) *cato_go_sdk.GroupsCustomCategoryToGroupsMapping); ok {
+		r0 = returnFunc(context1, s, pagingInput, requestInterceptors...)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*cato_go_sdk.GroupsCustomCategoryToGroupsMapping)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, cato_models.PagingInput, ...clientv2.RequestInterceptor) error); ok {
+		r1 = returnFunc(context1, s, pagingInput, requestInterceptors...)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// WanFirewallRuleClient_GroupsCustomCategoryToGroupsMapping_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GroupsCustomCategoryToGroupsMapping'
+type WanFirewallRuleClient_GroupsCustomCategoryToGroupsMapping_Call struct {
+	*mock.Call
+}
+
+// GroupsCustomCategoryToGroupsMapping is a helper method to define mock.On call
+//   - context1 context.Context
+//   - s string
+//   - pagingInput cato_models.PagingInput
+//   - requestInterceptors ...clientv2.RequestInterceptor
+func (_e *WanFirewallRuleClient_Expecter) GroupsCustomCategoryToGroupsMapping(context1 interface{}, s interface{}, pagingInput interface{}, requestInterceptors ...interface{}) *WanFirewallRuleClient_GroupsCustomCategoryToGroupsMapping_Call {
+	return &WanFirewallRuleClient_GroupsCustomCategoryToGroupsMapping_Call{Call: _e.mock.On("GroupsCustomCategoryToGroupsMapping",
+		append([]interface{}{context1, s, pagingInput}, requestInterceptors...)...)}
+}
+
+func (_c *WanFirewallRuleClient_GroupsCustomCategoryToGroupsMapping_Call) Run(run func(context1 context.Context, s string, pagingInput cato_models.PagingInput, requestInterceptors ...clientv2.RequestInterceptor)) *WanFirewallRuleClient_GroupsCustomCategoryToGroupsMapping_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 cato_models.PagingInput
+		if args[2] != nil {
+			arg2 = args[2].(cato_models.PagingInput)
+		}
+		var arg3 []clientv2.RequestInterceptor
+		var variadicArgs []clientv2.RequestInterceptor
+		if len(args) > 3 {
+			variadicArgs = args[3].([]clientv2.RequestInterceptor)
+		}
+		arg3 = variadicArgs
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3...,
+		)
+	})
+	return _c
+}
+
+func (_c *WanFirewallRuleClient_GroupsCustomCategoryToGroupsMapping_Call) Return(groupsCustomCategoryToGroupsMapping *cato_go_sdk.GroupsCustomCategoryToGroupsMapping, err error) *WanFirewallRuleClient_GroupsCustomCategoryToGroupsMapping_Call {
+	_c.Call.Return(groupsCustomCategoryToGroupsMapping, err)
+	return _c
+}
+
+func (_c *WanFirewallRuleClient_GroupsCustomCategoryToGroupsMapping_Call) RunAndReturn(run func(context1 context.Context, s string, pagingInput cato_models.PagingInput, requestInterceptors ...clientv2.RequestInterceptor) (*cato_go_sdk.GroupsCustomCategoryToGroupsMapping, error)) *WanFirewallRuleClient_GroupsCustomCategoryToGroupsMapping_Call {
+	_c.Call.Return(run)
+	return _c
 }
 
 // PolicyWanFirewall provides a mock function for the type WanFirewallRuleClient
@@ -214,6 +305,80 @@ func (_c *WanFirewallRuleClient_PolicyWanFirewallAddRule_Call) Return(policyWanF
 }
 
 func (_c *WanFirewallRuleClient_PolicyWanFirewallAddRule_Call) RunAndReturn(run func(ctx context.Context, input cato_models.WanFirewallAddRuleInput, accountID string, interceptors ...clientv2.RequestInterceptor) (*cato_go_sdk.PolicyWanFirewallAddRule, error)) *WanFirewallRuleClient_PolicyWanFirewallAddRule_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// PolicyWanFirewallApplicationGroups provides a mock function for the type WanFirewallRuleClient
+func (_mock *WanFirewallRuleClient) PolicyWanFirewallApplicationGroups(context1 context.Context, s string, s1 string) (*categorygroup.RuleGroups, error) {
+	ret := _mock.Called(context1, s, s1)
+
+	if len(ret) == 0 {
+		panic("no return value specified for PolicyWanFirewallApplicationGroups")
+	}
+
+	var r0 *categorygroup.RuleGroups
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (*categorygroup.RuleGroups, error)); ok {
+		return returnFunc(context1, s, s1)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) *categorygroup.RuleGroups); ok {
+		r0 = returnFunc(context1, s, s1)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*categorygroup.RuleGroups)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) error); ok {
+		r1 = returnFunc(context1, s, s1)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// WanFirewallRuleClient_PolicyWanFirewallApplicationGroups_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PolicyWanFirewallApplicationGroups'
+type WanFirewallRuleClient_PolicyWanFirewallApplicationGroups_Call struct {
+	*mock.Call
+}
+
+// PolicyWanFirewallApplicationGroups is a helper method to define mock.On call
+//   - context1 context.Context
+//   - s string
+//   - s1 string
+func (_e *WanFirewallRuleClient_Expecter) PolicyWanFirewallApplicationGroups(context1 interface{}, s interface{}, s1 interface{}) *WanFirewallRuleClient_PolicyWanFirewallApplicationGroups_Call {
+	return &WanFirewallRuleClient_PolicyWanFirewallApplicationGroups_Call{Call: _e.mock.On("PolicyWanFirewallApplicationGroups", context1, s, s1)}
+}
+
+func (_c *WanFirewallRuleClient_PolicyWanFirewallApplicationGroups_Call) Run(run func(context1 context.Context, s string, s1 string)) *WanFirewallRuleClient_PolicyWanFirewallApplicationGroups_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+		)
+	})
+	return _c
+}
+
+func (_c *WanFirewallRuleClient_PolicyWanFirewallApplicationGroups_Call) Return(ruleGroups *categorygroup.RuleGroups, err error) *WanFirewallRuleClient_PolicyWanFirewallApplicationGroups_Call {
+	_c.Call.Return(ruleGroups, err)
+	return _c
+}
+
+func (_c *WanFirewallRuleClient_PolicyWanFirewallApplicationGroups_Call) RunAndReturn(run func(context1 context.Context, s string, s1 string) (*categorygroup.RuleGroups, error)) *WanFirewallRuleClient_PolicyWanFirewallApplicationGroups_Call {
 	_c.Call.Return(run)
 	return _c
 }
