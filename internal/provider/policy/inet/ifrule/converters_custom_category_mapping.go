@@ -44,7 +44,8 @@ func (m categoryGroupMapping) apply(input *HydrateIfwAPITypes, diags *diag.Diagn
 	m.applyDestination(rule.Destination, "rule.destination.custom_category", diags)
 	if rule.Destination != nil && input.Update.Rule.Destination != nil && len(rule.Destination.Group) > 0 {
 		input.Update.Rule.Destination.Group = rule.Destination.Group
-		input.Update.Rule.Destination.CustomCategory = nil
+		// Clear categories that a rule created before the migration can still store.
+		input.Update.Rule.Destination.CustomCategory = []*cato_models.CustomCategoryRefInput{}
 	}
 	for i, exception := range rule.Exceptions {
 		field := fmt.Sprintf("rule.exceptions[%q].destination.custom_category", exception.Name)

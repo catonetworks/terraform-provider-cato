@@ -457,8 +457,11 @@ func destinationClearFields(
 	destination, _ := plan.Attributes()["destination"].(types.Object)
 	previous, _ := prior.Attributes()["destination"].(types.Object)
 	if clears.Unsupported || clears.Rule.CustomCategory || destination.IsUnknown() ||
-		destinationHasReferences(destination, "group") || destinationHasReferences(destination, "custom_category") {
+		destinationHasReferences(destination, "custom_category") {
 		return clears.Rule.Group, clears.Rule.CustomCategory
+	}
+	if destinationHasReferences(destination, "group") {
+		return clears.Rule.Group, categorygroup.ReplacesCategoriesWithGroups(previous, true)
 	}
 	return clears.Rule.Group || mapping.ClearsGroups(previous), clears.Rule.CustomCategory || mapping.ClearsLegacyCategories(previous)
 }

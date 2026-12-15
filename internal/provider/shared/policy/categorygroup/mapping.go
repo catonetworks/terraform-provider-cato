@@ -152,10 +152,21 @@ func (m Mapping) MutationReferences(
 ) ([]*cato_models.CustomCategoryRefInput, []*cato_models.GroupRefInput) {
 	categories := idname.PrepareIDNameSet[cato_models.CustomCategoryRefInput](ctx, configuredCategories, diags)
 	if m != nil && len(categories) > 0 {
-		return nil, m.GroupInputs(categories, field, diags)
+		groups := m.GroupInputs(categories, field, diags)
+		if HasReferences(prior, "custom_category") {
+			// A rule created before the migration can still store the categories.
+			return []*cato_models.CustomCategoryRefInput{}, groups
+		}
+		return nil, groups
 	}
 	groups := idname.PrepareIDNameSet[cato_models.GroupRefInput](ctx, configuredGroups, diags)
-	if len(categories) == 0 && (len(groups) > 0 || !m.ClearsLegacyCategories(prior)) {
+	switch {
+	case len(categories) > 0:
+	case ReplacesCategoriesWithGroups(prior, len(groups) > 0):
+		// Update inputs omit nil slices, so replacing categories with groups
+		// must clear the categories the rule may still store.
+		categories = []*cato_models.CustomCategoryRefInput{}
+	case len(groups) > 0 || !m.ClearsLegacyCategories(prior):
 		categories = nil
 	}
 	if len(groups) == 0 && !m.ClearsGroups(prior) {
@@ -331,6 +342,12 @@ func refID(value attr.Value) string {
 
 func (m Mapping) ClearsGroups(prior types.Object) bool {
 	return HasReferences(prior, "group") || m != nil && HasReferences(prior, "custom_category")
+}
+
+// ReplacesCategoriesWithGroups reports whether configured groups replace the
+// custom categories of the prior criteria.
+func ReplacesCategoriesWithGroups(prior types.Object, configuresGroups bool) bool {
+	return configuresGroups && HasReferences(prior, "custom_category")
 }
 
 func (m Mapping) ClearsLegacyCategories(prior types.Object) bool {

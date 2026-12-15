@@ -82,3 +82,47 @@ func testReferences(t *testing.T, refs ...idname.Ref) types.Set {
 	require.Empty(t, diags)
 	return set
 }
+
+func TestMutationReferencesClearCategoriesReplacedByGroups(t *testing.T) {
+	t.Parallel()
+	prior := types.ObjectValueMust(map[string]attr.Type{
+		"custom_category": types.SetType{ElemType: idname.RefObjectType},
+	}, map[string]attr.Value{"custom_category": testReferences(t, testReference("old-category", "Old"))})
+	for name, mapping := range map[string]Mapping{
+		"older account":  nil,
+		"mapped account": {{CustomCategoryID: "old-category", CustomCategoryName: "Old", GroupID: "old-group", GroupAvailable: true}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var diags diag.Diagnostics
+			categories, groups := mapping.MutationReferences(t.Context(), testReferences(t),
+				testReferences(t, idname.Ref{ID: types.StringValue("new-group")}), prior, "application", &diags)
+			require.Empty(t, diags)
+			require.Equal(t, []*cato_models.CustomCategoryRefInput{}, categories)
+			require.Equal(t, []*cato_models.GroupRefInput{{By: cato_models.ObjectRefByID, Input: "new-group"}}, groups)
+		})
+	}
+}
+
+func TestMutationReferencesClearStoredCategoriesWhenMapped(t *testing.T) {
+	t.Parallel()
+	mapping := Mapping{{CustomCategoryID: "old-category", CustomCategoryName: "Old", GroupID: "old-group", GroupAvailable: true}}
+	configured := testReferences(t, idname.Ref{ID: types.StringValue("old-category")})
+	for name, prior := range map[string]types.Object{
+		"create":                     types.ObjectNull(map[string]attr.Type{"custom_category": types.SetType{ElemType: idname.RefObjectType}}),
+		"update with prior category": types.ObjectValueMust(map[string]attr.Type{"custom_category": types.SetType{ElemType: idname.RefObjectType}}, map[string]attr.Value{"custom_category": configured}),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var diags diag.Diagnostics
+			categories, groups := mapping.MutationReferences(t.Context(), configured, testReferences(t), prior, "application", &diags)
+			require.Empty(t, diags)
+			require.Equal(t, []*cato_models.GroupRefInput{{By: cato_models.ObjectRefByID, Input: "old-group"}}, groups)
+			if prior.IsNull() {
+				require.Nil(t, categories)
+			} else {
+				require.Equal(t, []*cato_models.CustomCategoryRefInput{}, categories)
+			}
+		})
+	}
+}

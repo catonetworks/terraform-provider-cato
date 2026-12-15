@@ -151,3 +151,35 @@ func TestLegacyDestinationCategoryRemovalWire(t *testing.T) {
 		})
 	}
 }
+
+func TestDestinationCategoryToGroupSwitchClearsCategoriesWire(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	api := mocks.NewInternetFirewallPolicyClient(t)
+	resource := &InternetFwRuleResource{Client: &catoclient.Service{AccountId: "account-123"}, IfwClient: api}
+	plan := ruleModelWithDestinationRefs(t, "group", cato_models.ObjectRefByID)
+	planAttrs := plan.Rule.Attributes()
+	planAttrs["exceptions"] = types.SetNull(IfwExceptionObjectType)
+	planAttrs["id"] = types.StringValue("rule-123")
+	// An omitted custom_category is planned as an empty set.
+	destination := planAttrs["destination"].(types.Object).Attributes()
+	destination["custom_category"] = types.SetValueMust(idname.RefObjectType, nil)
+	planAttrs["destination"] = types.ObjectValueMust(IfwDestAttrTypes, destination)
+	plan.Rule = types.ObjectValueMust(InternetFirewallRuleRuleAttrTypes, planAttrs)
+	priorAttrs := plan.Rule.Attributes()
+	priorAttrs["destination"] = destinationWithRefs(t, "custom_category",
+		idname.Ref{ID: types.StringValue(ruleDestinationRefs.categoryID), Name: types.StringValue(ruleDestinationRefs.categoryName)})
+	prior := types.ObjectValueMust(InternetFirewallRuleRuleAttrTypes, priorAttrs)
+
+	input, diags := HydrateIfwRuleAPI(ctx, plan)
+	_, _ = resource.prepareDestinationGroups(ctx, plan.Rule, prior, &input, &diags)
+	require.Empty(t, diags)
+	sdk := newDestinationGroupTestClient(t, func(req *http.Request) string {
+		rule := readDestinationClearWire(t, req)
+		require.JSONEq(t, "[]", string(rule.Destination["customCategory"]))
+		require.JSONEq(t, `[{"by":"ID","input":"group-training"}]`, string(rule.Destination["group"]))
+		return `{"data":{}}`
+	})
+	_, err := sdk.PolicyInternetFirewallUpdateRule(ctx, nil, input.Update, "account-123")
+	require.NoError(t, err)
+}
