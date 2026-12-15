@@ -39,7 +39,7 @@ func TestApplicationWireFields(t *testing.T) {
 			require.NoError(t, err)
 			request := httptest.NewRequest(http.MethodPost, "/", bytes.NewReader(raw))
 			info := clientv2.NewGQLRequestInfo(&clientv2.Request{Query: query})
-			err = ApplicationWireFields("input", tc.update, tc.clear)(t.Context(), request, info, nil,
+			err = ApplicationWireFields("input", tc.update, tc.clear, nil)(t.Context(), request, info, nil,
 				func(_ context.Context, req *http.Request, gql *clientv2.GQLRequestInfo, _ any) error {
 					defer func() { require.NoError(t, req.Body.Close()) }()
 					var body struct {

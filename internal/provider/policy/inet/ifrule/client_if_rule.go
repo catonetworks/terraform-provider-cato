@@ -10,6 +10,8 @@ import (
 	clientv2 "github.com/Yamashou/gqlgenc/clientv2"
 	cato_go_sdk "github.com/catonetworks/cato-go-sdk"
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
+
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy/categorygroup"
 )
 
 type InternetFirewallPolicyClient interface {
@@ -91,7 +93,7 @@ func (c *sdkClient) PolicyInternetFirewallAddRule(
 	accountID string,
 	interceptors ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.PolicyInternetFirewallAddRule, error) {
-	interceptors = append(interceptors, destinationGroupWireFields("internetFirewallAddRuleInput", false, true))
+	interceptors = append(interceptors, destinationGroupWireFields("internetFirewallAddRuleInput", false, true, nil))
 	return c.resource.Client.Catov2.PolicyInternetFirewallAddRule(ctx, internetFirewallAddRuleInput, accountID, interceptors...)
 }
 
@@ -152,7 +154,17 @@ func (c *sdkClient) PolicyInternetFirewallUpdateRule(
 ) (*cato_go_sdk.PolicyInternetFirewallUpdateRule, error) {
 	rule := internetFirewallUpdateRuleInput.Rule
 	keepEmptyGroup := rule != nil && rule.Destination != nil && rule.Destination.Group != nil
-	interceptors = append(interceptors, destinationGroupWireFields("internetFirewallUpdateRuleInput", keepEmptyGroup, false))
+	clearExceptions := make(map[int]bool)
+	if rule != nil {
+		for i, exception := range rule.Exceptions {
+			if exception != nil && exception.Destination != nil && categorygroup.IsGroupClear(exception.Destination.Group) {
+				clearExceptions[i] = true
+			}
+		}
+	}
+	interceptors = append(interceptors, destinationGroupWireFields(
+		"internetFirewallUpdateRuleInput", keepEmptyGroup, false, clearExceptions,
+	))
 	return c.resource.Client.Catov2.PolicyInternetFirewallUpdateRule(
 		ctx,
 		internetFirewallPolicyMutationInput,
@@ -224,7 +236,9 @@ func (c *sdkClient) PolicyInternetFirewallDestinationGroups(
 
 // The generated create input serializes an unset group even on older accounts.
 // Omit it unless the plan sends groups or explicitly clears them on update.
-func destinationGroupWireFields(variable string, keepEmptyGroup, fullDestination bool) clientv2.RequestInterceptor {
+func destinationGroupWireFields(
+	variable string, keepEmptyGroup, fullDestination bool, clearExceptions map[int]bool,
+) clientv2.RequestInterceptor {
 	return func(ctx context.Context, req *http.Request, info *clientv2.GQLRequestInfo, res any, next clientv2.RequestInterceptorFunc) error {
 		var body map[string]any
 		decoder := json.NewDecoder(req.Body)
@@ -240,9 +254,9 @@ func destinationGroupWireFields(variable string, keepEmptyGroup, fullDestination
 		rule, _ := input["rule"].(map[string]any)
 		rewriteDestinationGroupFields(rule, keepEmptyGroup, fullDestination)
 		exceptions, _ := rule["exceptions"].([]any)
-		for _, item := range exceptions {
+		for i, item := range exceptions {
 			exception, _ := item.(map[string]any)
-			rewriteDestinationGroupFields(exception, false, true)
+			rewriteDestinationGroupFields(exception, clearExceptions[i], true)
 		}
 
 		raw, err := json.Marshal(body)

@@ -2832,8 +2832,8 @@ func hydrateWanRuleState(
 			diags = append(diags, diagstmp...)
 
 			// // /// /// /// / Rule -> Exceptions -> Application // /// /// /// /// /
-			curExceptionApplicationObj, diagstmp := mapping.ApplicationState(
-				ctx, appTypes, categorygroup.ExceptionApplication(state.Rule, ruleException.Name),
+			curExceptionApplicationObj, diagstmp := categorygroup.Mapping(nil).ApplicationState(
+				ctx, appTypes, types.Object{},
 				categorygroup.GroupSet(ctx, groups.Exceptions[ruleException.Name], &diags),
 				map[string]attr.Value{
 					"application":              idname.ParseIDNameSet(ctx, ruleException.Application.Application, &diags),
@@ -2969,7 +2969,7 @@ func hydrateWanRuleState(
 		}
 		curRuleExceptionsObj, diagstmp := types.SetValue(types.ObjectType{AttrTypes: exceptionTypes}, exceptions)
 		diags = append(diags, diagstmp...)
-		ruleInput.Exceptions = curRuleExceptionsObj
+		ruleInput.Exceptions = mapping.RestoreExceptionCategories(ctx, state.Rule, curRuleExceptionsObj, &diags)
 	} else {
 		// Use empty set instead of null to match schema expectations
 		curRuleExceptionsObj, diagstmp := types.SetValue(types.ObjectType{AttrTypes: exceptionTypes}, []attr.Value{})

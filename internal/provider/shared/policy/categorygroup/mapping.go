@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 
 	clientv2 "github.com/Yamashou/gqlgenc/clientv2"
 	cato "github.com/catonetworks/cato-go-sdk"
@@ -27,10 +28,10 @@ type Client interface {
 	) (*cato.GroupsCustomCategoryToGroupsMapping, error)
 }
 
-// Load returns a nil mapping when the query is unavailable on the account.
+// Load returns a nil mapping when the account does not expose any mapping rows.
 func Load(ctx context.Context, api Client, accountID string, diags *diag.Diagnostics) Mapping {
 	const pageSize = 100
-	mapping := make(Mapping, 0)
+	var mapping Mapping
 	for from := int64(0); ; from += pageSize {
 		result, err := api.GroupsCustomCategoryToGroupsMapping(ctx, accountID, cato_models.PagingInput{From: from, Limit: pageSize})
 		if from == 0 && MatchesSchemaError(err, `Cannot query field "customCategoryToGroupsMapping" on type "GroupsQueries".`) {
@@ -81,25 +82,55 @@ func RuleHasReferences(rule types.Object, field string) bool {
 	return false
 }
 
-func ExceptionApplication(rule types.Object, name string) types.Object {
+func ForMutation(
+	ctx context.Context, api Client, accountID string, rule, priorRule types.Object, diags *diag.Diagnostics,
+) Mapping {
+	return ForRuleMutation(ctx, api, accountID, rule, priorRule, "application", diags)
+}
+
+// ForRuleMutation selects group mapping only when the lookup covers the rule's category references.
+func ForRuleMutation(
+	ctx context.Context, api Client, accountID string, rule, priorRule types.Object, field string, diags *diag.Diagnostics,
+) Mapping {
+	references := ruleCategoryReferences(rule, field)
+	criteria, _ := rule.Attributes()[field].(types.Object)
+	prior, _ := priorRule.Attributes()[field].(types.Object)
+	if !criteria.IsUnknown() && !HasReferences(criteria, "group") &&
+		!HasReferences(criteria, "custom_category") && HasReferences(prior, "custom_category") {
+		// Keep the legacy clearing path when the prior rule could not be fully mapped.
+		references = append(references, ruleCategoryReferences(priorRule, field)...)
+	}
+	if len(references) == 0 {
+		return nil
+	}
+
+	mapping := Load(ctx, api, accountID, diags)
+	for _, value := range references {
+		ref := categoryReference(value)
+		if ref != nil && !mapping.HasAvailableGroup(ref) {
+			return nil
+		}
+	}
+	return mapping
+}
+
+// HasAvailableGroup reports whether the lookup returned an available group for the selector.
+func (m Mapping) HasAvailableGroup(ref *cato_models.CustomCategoryRefInput) bool {
+	return slices.ContainsFunc(m, func(item *mappingItem) bool { return availableGroupMatches(item, ref) })
+}
+
+func ruleCategoryReferences(rule types.Object, field string) []attr.Value {
+	criteria, _ := rule.Attributes()[field].(types.Object)
+	categories, _ := criteria.Attributes()["custom_category"].(types.Set)
+	references := categories.Elements()
 	exceptions, _ := rule.Attributes()["exceptions"].(types.Set)
 	for _, item := range exceptions.Elements() {
 		exception := item.(types.Object)
-		current, _ := exception.Attributes()["name"].(types.String)
-		if current.ValueString() == name {
-			return Application(exception)
-		}
+		criteria, _ := exception.Attributes()[field].(types.Object)
+		categories, _ := criteria.Attributes()["custom_category"].(types.Set)
+		references = append(references, categories.Elements()...)
 	}
-	return types.Object{}
-}
-
-func ForMutation(ctx context.Context, api Client, accountID string, rule, priorRule types.Object, diags *diag.Diagnostics) Mapping {
-	app := Application(rule)
-	clearsPriorCategories := !HasReferences(app, "group") && HasReferences(Application(priorRule), "custom_category")
-	if RuleHasReferences(rule, "custom_category") || clearsPriorCategories {
-		return Load(ctx, api, accountID, diags)
-	}
-	return nil
+	return references
 }
 
 func ForRead(ctx context.Context, api Client, accountID string, rule types.Object, diags *diag.Diagnostics) Mapping {
@@ -162,18 +193,32 @@ func (m Mapping) GroupInputs(
 func (m Mapping) findGroup(ref *cato_models.CustomCategoryRefInput) *mappingItem {
 	var match *mappingItem
 	for _, item := range m {
-		if !item.GetGroupAvailable() || item.GetGroupID() == "" {
+		if !availableGroupMatches(item, ref) {
 			continue
 		}
-		if ref.By == cato_models.ObjectRefByID && ref.Input == item.GetCustomCategoryID() ||
-			ref.By == cato_models.ObjectRefByName && ref.Input == item.GetCustomCategoryName() {
-			if match != nil && (match.GetGroupID() != item.GetGroupID() || match.GetCustomCategoryID() != item.GetCustomCategoryID()) {
-				return nil
-			}
-			match = item
+		if match != nil && (match.GetGroupID() != item.GetGroupID() || match.GetCustomCategoryID() != item.GetCustomCategoryID()) {
+			return nil
 		}
+		match = item
 	}
 	return match
+}
+
+func availableGroupMatches(item *mappingItem, ref *cato_models.CustomCategoryRefInput) bool {
+	return item.GetGroupAvailable() && item.GetGroupID() != "" &&
+		(ref.By == cato_models.ObjectRefByID && ref.Input == item.GetCustomCategoryID() ||
+			ref.By == cato_models.ObjectRefByName && ref.Input == item.GetCustomCategoryName())
+}
+
+func (m Mapping) groupIDForCategory(by cato_models.ObjectRefBy, value string) string {
+	if value == "" {
+		return ""
+	}
+	match := m.findGroup(&cato_models.CustomCategoryRefInput{By: by, Input: value})
+	if match == nil {
+		return ""
+	}
+	return match.GetGroupID()
 }
 
 // StateReferences resolves group-backed categories and exposes their group
@@ -182,7 +227,7 @@ func (m Mapping) StateReferences(
 	ctx context.Context, priorCategories, categories, groups types.Set, diags *diag.Diagnostics,
 ) (categorySet, groupSet, mappedGroups types.Set) {
 	if m == nil || len(priorCategories.Elements()) == 0 {
-		return categories, groups, types.SetNull(idname.RefObjectType)
+		return categories, groups, EmptyMappedGroups()
 	}
 	categorySet, groupSet = m.restoreCategories(ctx, priorCategories, categories, groups, diags)
 	mappedGroups = m.mappedGroups(ctx, categorySet, groups, diags)

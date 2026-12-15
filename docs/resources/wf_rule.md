@@ -4,11 +4,14 @@ page_title: "cato_wf_rule Resource - terraform-provider-cato"
 subcategory: ""
 description: |-
   The cato_wf_rule resource contains the configuration parameters necessary to add rule to the WAN Firewall. (check https://support.catonetworks.com/hc/en-us/articles/4413265660305-What-is-the-Cato-WAN-Firewall for more details). Documentation for the underlying API used in this resource can be found at mutation.policy.wanFirewall.addRule() https://api.catonetworks.com/documentation/#mutation-policy.wanFirewall.addRule.
+  The provider retries the rule with its configured custom categories when a validation error identifies an application group derived from those categories.
 ---
 
 # cato_wf_rule (Resource)
 
 The `cato_wf_rule` resource contains the configuration parameters necessary to add rule to the WAN Firewall. (check https://support.catonetworks.com/hc/en-us/articles/4413265660305-What-is-the-Cato-WAN-Firewall for more details). Documentation for the underlying API used in this resource can be found at [mutation.policy.wanFirewall.addRule()](https://api.catonetworks.com/documentation/#mutation-policy.wanFirewall.addRule).
+
+The provider retries the rule with its configured custom categories when a validation error identifies an application group derived from those categories.
 
 ## Example Usage
 
@@ -118,7 +121,7 @@ resource "cato_wf_rule" "example_kitchen_sink" {
             ]
             # On accounts with advanced groups, use group in place of custom_category.
             # group = [{ name = "Approved Applications" }]
-            # For custom_category, mapped_groups shows the corresponding advanced groups in state.
+            # For custom_category, terraform plan can suggest the group configuration from mapped_groups in state.
             custom_category          = [
                 {
                     # id   = "24255"
@@ -291,7 +294,7 @@ resource "cato_wf_rule" "example_kitchen_sink" {
                     ]
                     # On accounts with advanced groups, use group in place of custom_category.
                     # group = [{ name = "Approved Applications" }]
-                    # For custom_category, mapped_groups shows the corresponding advanced groups in state.
+                    # For custom_category, terraform plan can suggest the group configuration from mapped_groups in state.
                     custom_category          = [
                         {
                             # id   = "24255"
@@ -695,7 +698,7 @@ Optional:
 - `app_category` (Attributes Set) Cato category of applications which are dynamically updated by Cato (see [below for nested schema](#nestedatt--rule--application--app_category))
 - `application` (Attributes Set) Applications for the rule (pre-defined) (see [below for nested schema](#nestedatt--rule--application--application))
 - `custom_app` (Attributes Set) Custom (user-defined) applications (see [below for nested schema](#nestedatt--rule--application--custom_app))
-- `custom_category` (Attributes Set, Deprecated) Custom Categories – Groups of objects such as predefined and custom applications, predefined and custom services, domains, FQDNs etc. (see [below for nested schema](#nestedatt--rule--application--custom_category))
+- `custom_category` (Attributes Set, Deprecated) Custom Categories – Groups of objects such as predefined and custom applications, predefined and custom services, domains, FQDNs etc. The provider uses the original custom categories when a rule or exception category has no available group mapping. An update clears previously applied groups when it falls back to custom categories or removes the mapped criteria. On older policy schemas without the group field, updates keep the configured legacy custom categories. Removing the last legacy category clears it directly when there are no applied groups. When prior state contains matching mapped_groups, Terraform plan shows the replacement group configuration using the configured reference style (name or ID). With older state, run `terraform plan` with refresh enabled to recover the category-to-group pairings for mixed name and ID references. (see [below for nested schema](#nestedatt--rule--application--custom_category))
 - `domain` (List of String) A Second-Level Domain (SLD). It matches all Top-Level Domains (TLD), and subdomains that include the Domain. Example: example.com.
 - `fqdn` (List of String) An exact match of the fully qualified domain (FQDN). Example: www.my.example.com.
 - `global_ip_range` (Attributes Set) Globally defined IP range, IP and subnet objects. (see [below for nested schema](#nestedatt--rule--application--global_ip_range))
@@ -1150,7 +1153,7 @@ Optional:
 - `device` (Attributes Set) Source Device Profile traffic matching criteria. Logical 'OR' is applied within the criteria set. Logical 'AND' is applied between criteria sets. (see [below for nested schema](#nestedatt--rule--exceptions--device))
 - `device_attributes` (Attributes) Device attributes matching criteria for the exception. (see [below for nested schema](#nestedatt--rule--exceptions--device_attributes))
 - `device_os` (List of String) Source device OS matching criteria for the exception. (https://api.catonetworks.com/documentation/#definition-OperatingSystem)
-- `name` (String) A unique name of the rule exception.
+- `name` (String) A unique name of the rule exception. If omitted, Terraform records any name returned by the API.
 - `source` (Attributes) Source traffic matching criteria for the exception. (see [below for nested schema](#nestedatt--rule--exceptions--source))
 
 <a id="nestedatt--rule--exceptions--service"></a>
@@ -1198,7 +1201,7 @@ Optional:
 - `app_category` (Attributes Set) (see [below for nested schema](#nestedatt--rule--exceptions--application--app_category))
 - `application` (Attributes Set) Application defined for your account (see [below for nested schema](#nestedatt--rule--exceptions--application--application))
 - `custom_app` (Attributes Set) (see [below for nested schema](#nestedatt--rule--exceptions--application--custom_app))
-- `custom_category` (Attributes Set, Deprecated) (see [below for nested schema](#nestedatt--rule--exceptions--application--custom_category))
+- `custom_category` (Attributes Set, Deprecated) The provider uses the original custom categories when a rule or exception category has no available group mapping. An update clears previously applied groups when it falls back to custom categories or removes the mapped criteria. On older policy schemas without the group field, updates keep the configured legacy custom categories. Removing the last legacy category clears it directly when there are no applied groups. When prior state contains matching mapped_groups, Terraform plan shows the replacement group configuration using the configured reference style (name or ID). With older state, run `terraform plan` with refresh enabled to recover the category-to-group pairings for mixed name and ID references. (see [below for nested schema](#nestedatt--rule--exceptions--application--custom_category))
 - `domain` (List of String) Domain names matching criteria for the exception.
 - `fqdn` (List of String) Fully Qualified Domain Names matching criteria for the exception.
 - `global_ip_range` (Attributes Set) Global IP range matching criteria for the exception. (see [below for nested schema](#nestedatt--rule--exceptions--application--global_ip_range))

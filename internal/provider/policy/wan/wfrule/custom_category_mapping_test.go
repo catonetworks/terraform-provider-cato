@@ -42,13 +42,15 @@ func testApplicationCategoryAndGroup(t *testing.T, operation string) {
 		name, field string
 		by          cato_models.ObjectRefBy
 		mapped      bool
+		unrelated   bool
 	}{
-		{"old account, CustomCategory IDs", "custom_category", cato_models.ObjectRefByID, false},
-		{"old account, CustomCategory Names", "custom_category", cato_models.ObjectRefByName, false},
-		{"new account, CustomCategory IDs", "custom_category", cato_models.ObjectRefByID, true},
-		{"new account, CustomCategory Names", "custom_category", cato_models.ObjectRefByName, true},
-		{"Group IDs", "group", cato_models.ObjectRefByID, false},
-		{"Group Names", "group", cato_models.ObjectRefByName, false},
+		{name: "old account, CustomCategory IDs", field: "custom_category", by: cato_models.ObjectRefByID},
+		{name: "old account, CustomCategory Names", field: "custom_category", by: cato_models.ObjectRefByName},
+		{name: "new account, CustomCategory IDs", field: "custom_category", by: cato_models.ObjectRefByID, mapped: true},
+		{name: "new account, CustomCategory Names", field: "custom_category", by: cato_models.ObjectRefByName, mapped: true},
+		{name: "lookup returns only unrelated categories", field: "custom_category", by: cato_models.ObjectRefByID, unrelated: true},
+		{name: "Group IDs", field: "group", by: cato_models.ObjectRefByID},
+		{name: "Group Names", field: "group", by: cato_models.ObjectRefByName},
 	} {
 		if operation == "Read after migration" && !tc.mapped {
 			continue
@@ -95,13 +97,20 @@ func testApplicationCategoryAndGroup(t *testing.T, operation string) {
 			var mappingCall *mock.Call
 			if tc.field == "custom_category" {
 				lookup := api.EXPECT().GroupsCustomCategoryToGroupsMapping(mock.Anything, account, cato_models.PagingInput{Limit: 100})
-				if tc.mapped {
+				switch {
+				case tc.mapped:
 					var mapping cato.GroupsCustomCategoryToGroupsMapping
 					require.NoError(t, json.Unmarshal([]byte(`{"groups":{"customCategoryToGroupsMapping":{"items":[
                         {"customCategoryId":"category-1","customCategoryName":"Training","groupId":"group-1","groupName":"Advanced Training","groupAvailable":true}
                     ]}}}`), &mapping))
 					mappingCall = lookup.Return(&mapping, nil).Once()
-				} else {
+				case tc.unrelated:
+					var mapping cato.GroupsCustomCategoryToGroupsMapping
+					require.NoError(t, json.Unmarshal([]byte(`{"groups":{"customCategoryToGroupsMapping":{"items":[
+                        {"customCategoryId":"other-category","customCategoryName":"Other","groupId":"other-group","groupAvailable":true}
+                    ]}}}`), &mapping))
+					mappingCall = lookup.Return(&mapping, nil).Once()
+				default:
 					errors := gqlerror.List{&gqlerror.Error{Message: `Cannot query field "customCategoryToGroupsMapping" on type "GroupsQueries".`}}
 					mappingCall = lookup.Return(nil, &clientv2.ErrorResponse{GqlErrors: &errors}).Once()
 				}

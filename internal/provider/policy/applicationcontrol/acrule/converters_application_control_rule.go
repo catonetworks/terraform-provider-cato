@@ -18,6 +18,7 @@ import (
 	convert "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/convert"
 	idname "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/idname"
 	iprange "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/iprange"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy/categorygroup"
 	policyrule "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policyrule"
 	policyschedule "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policyschedule"
 	utils "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/utils"
@@ -846,6 +847,10 @@ func acApplicationInputFromWanShape(
 ) (*cato_models.ApplicationControlApplicationInput, diag.Diagnostics) {
 	wan := acApplicationPlan{}
 	diags.Append(o.As(ctx, &wan, basetypes.ObjectAsOptions{UnhandledNullAsEmpty: true, UnhandledUnknownAsEmpty: true})...)
+	if len(wan.CustomCategory.Elements()) > 1 || len(wan.Group.Elements()) > 1 {
+		diags.AddError("Invalid application selector", "Application Control accepts at most one custom category or group.")
+		return nil, diags
+	}
 	out := &cato_models.ApplicationControlApplicationInput{}
 	out.ApplicationType = acApplicationTypesFromPlan(ctx, wan.ApplicationType, &diags)
 	appendFirst := func(set types.Set, setter func(*cato_models.ApplicationRefInput)) {
@@ -898,17 +903,11 @@ func acApplicationInputFromWanShape(
 		}
 	}
 	appendFirstCat(wan.AppCategory, func(v *cato_models.ApplicationCategoryRefInput) { out.AppCategory = v })
-	if !wan.CustomCategory.IsNull() && !wan.CustomCategory.IsUnknown() {
-		objs := make([]types.Object, 0, len(wan.CustomCategory.Elements()))
-		diags.Append(wan.CustomCategory.ElementsAs(ctx, &objs, false)...)
-		if len(objs) > 0 {
-			var item wfrule.PolicyPolicyWanFirewallPolicyRulesRuleApplicationCustomCategory
-			diags.Append(objs[0].As(ctx, &item, basetypes.ObjectAsOptions{})...)
-			ref, err := utils.TransformObjectRefInput(item)
-			if err == nil {
-				out.CustomCategory = &cato_models.CustomCategoryRefInput{By: cato_models.ObjectRefBy(ref.By), Input: ref.Input}
-			}
-		}
+	if refs := idname.PrepareIDNameSet[cato_models.CustomCategoryRefInput](ctx, wan.CustomCategory, &diags); len(refs) > 0 {
+		out.CustomCategory = refs[0]
+	}
+	if refs := idname.PrepareIDNameSet[cato_models.GroupRefInput](ctx, wan.Group, &diags); len(refs) > 0 {
+		out.Group = refs[0]
 	}
 	if !wan.SanctionedAppsCategory.IsNull() && !wan.SanctionedAppsCategory.IsUnknown() {
 		objs := make([]types.Object, 0, len(wan.SanctionedAppsCategory.Elements()))
@@ -921,6 +920,10 @@ func acApplicationInputFromWanShape(
 				out.SanctionedAppsCategory = &cato_models.SanctionedAppsCategoryRefInput{By: cato_models.ObjectRefBy(ref.By), Input: ref.Input}
 			}
 		}
+	}
+	if out.Group != nil && (out.CustomCategory != nil || out.Application != nil || out.CustomApp != nil ||
+		out.AppCategory != nil || out.SanctionedAppsCategory != nil || len(out.ApplicationType) > 0) {
+		diags.AddError("Conflicting application selectors", "Specify group by itself in the application block.")
 	}
 	return out, diags
 }
@@ -939,6 +942,7 @@ func acApplicationUpdateFromWanShape(
 		CustomApp:              in.CustomApp,
 		AppCategory:            in.AppCategory,
 		CustomCategory:         in.CustomCategory,
+		Group:                  in.Group,
 		ApplicationType:        in.ApplicationType,
 		SanctionedAppsCategory: in.SanctionedAppsCategory,
 	}, diags
@@ -1582,6 +1586,8 @@ func wanApplicationObjectFromApplicationRuleApplication(
 		"custom_app":               idname.ParseIDNameSet(ctx, customs, diags),
 		"app_category":             idname.ParseIDNameSet(ctx, cats, diags),
 		"custom_category":          idname.ParseIDNameSet(ctx, customCats, diags),
+		"group":                    acGroupSet(ctx, a.GetGroup().GetID(), a.GetGroup().GetName(), diags),
+		"mapped_groups":            categorygroup.EmptyMappedGroups(),
 		"sanctioned_apps_category": idname.ParseIDNameSet(ctx, sac, diags),
 		"domain":                   emptyStrList,
 		"fqdn":                     emptyStrList,
@@ -1632,6 +1638,8 @@ func wanApplicationObjectFromDataRuleApplication(
 		"custom_app":               idname.ParseIDNameSet(ctx, customs, diags),
 		"app_category":             idname.ParseIDNameSet(ctx, cats, diags),
 		"custom_category":          idname.ParseIDNameSet(ctx, customCats, diags),
+		"group":                    acGroupSet(ctx, a.GetGroup().GetID(), a.GetGroup().GetName(), diags),
+		"mapped_groups":            categorygroup.EmptyMappedGroups(),
 		"sanctioned_apps_category": idname.ParseIDNameSet(ctx, sac, diags),
 		"domain":                   emptyStrList2,
 		"fqdn":                     emptyStrList2,
@@ -1682,6 +1690,8 @@ func wanApplicationObjectFromFileRuleApplication(
 		"custom_app":               idname.ParseIDNameSet(ctx, customs, diags),
 		"app_category":             idname.ParseIDNameSet(ctx, cats, diags),
 		"custom_category":          idname.ParseIDNameSet(ctx, customCats, diags),
+		"group":                    acGroupSet(ctx, a.GetGroup().GetID(), a.GetGroup().GetName(), diags),
+		"mapped_groups":            categorygroup.EmptyMappedGroups(),
 		"sanctioned_apps_category": idname.ParseIDNameSet(ctx, sac, diags),
 		"domain":                   emptyStrList3,
 		"fqdn":                     emptyStrList3,
@@ -2229,4 +2239,12 @@ func acDlpProfileAddOrEmpty(
 		}, nil
 	}
 	return acDlpProfileAdd(ctx, value, diags)
+}
+
+func acGroupSet(ctx context.Context, id, name string, diags *diag.Diagnostics) types.Set {
+	var group []*cato_models.GroupRef
+	if id != "" {
+		group = []*cato_models.GroupRef{{ID: id, Name: name}}
+	}
+	return categorygroup.GroupSet(ctx, group, diags)
 }

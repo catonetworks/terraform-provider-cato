@@ -69,8 +69,9 @@ func TestAccTlsRule_Simple(t *testing.T) {
 func TestAccTlsRule_ApplicationGroup(t *testing.T) {
 	acc.SkipByEnv(t)
 	groupID := os.Getenv("CATO_ACC_APPLICATION_GROUP_ID")
-	if groupID == "" {
-		t.Skip("Set CATO_ACC_APPLICATION_GROUP_ID to an advanced group for application criteria in the test account.")
+	categoryID := os.Getenv("CATO_ACC_APPLICATION_CUSTOM_CATEGORY_ID")
+	if groupID == "" && categoryID == "" {
+		t.Skip("Set a group fixture for application group support or a category fixture for legacy fallback.")
 	}
 	acc.RequireLive(t)
 
@@ -79,7 +80,6 @@ func TestAccTlsRule_ApplicationGroup(t *testing.T) {
 	config := func(application string) string {
 		return cfg.prepareTfCfg(map[string]any{"Name": cfg.resName, "Application": application, "Enabled": false}, tlsRuleSimpleTFs[0])
 	}
-	categoryID := os.Getenv("CATO_ACC_APPLICATION_CUSTOM_CATEGORY_ID")
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: acc.TestAccProtoV6ProviderFactories,
 		PreCheck:                 acc.CheckCMAVars(t),

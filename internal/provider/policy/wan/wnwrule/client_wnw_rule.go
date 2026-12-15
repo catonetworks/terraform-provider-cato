@@ -52,7 +52,7 @@ func (c *sdkClient) PolicyWanNetworkAddRule(
 	accountID string,
 	interceptors ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.PolicyWanNetworkAddRule, error) {
-	interceptors = append(interceptors, categorygroup.ApplicationWireFields("wanNetworkAddRuleInput", false, false))
+	interceptors = append(interceptors, categorygroup.ApplicationWireFields("wanNetworkAddRuleInput", false, false, nil))
 	return c.resource.client.Catov2.PolicyWanNetworkAddRule(ctx, input, accountID, interceptors...)
 }
 
@@ -81,9 +81,17 @@ func (c *sdkClient) PolicyWanNetworkUpdateRule(
 	accountID string,
 	interceptors ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.PolicyWanNetworkUpdateRule, error) {
-	clearGroup := input.Rule != nil && input.Rule.Application != nil && len(input.Rule.Application.Group) == 0 &&
-		input.Rule.Application.Group != nil
-	interceptors = append(interceptors, categorygroup.ApplicationWireFields("wanNetworkUpdateRuleInput", true, clearGroup))
+	rule := input.Rule
+	clearGroup := rule != nil && rule.Application != nil && categorygroup.IsGroupClear(rule.Application.Group)
+	clearExceptions := make(map[int]bool)
+	if rule != nil {
+		for i, exception := range rule.Exceptions {
+			if exception != nil && exception.Application != nil && categorygroup.IsGroupClear(exception.Application.Group) {
+				clearExceptions[i] = true
+			}
+		}
+	}
+	interceptors = append(interceptors, categorygroup.ApplicationWireFields("wanNetworkUpdateRuleInput", true, clearGroup, clearExceptions))
 	return c.resource.client.Catov2.PolicyWanNetworkUpdateRule(ctx, input, accountID, interceptors...)
 }
 

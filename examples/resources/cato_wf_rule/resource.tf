@@ -103,7 +103,7 @@ resource "cato_wf_rule" "example_kitchen_sink" {
             ]
             # On accounts with advanced groups, use group in place of custom_category.
             # group = [{ name = "Approved Applications" }]
-            # For custom_category, mapped_groups shows the corresponding advanced groups in state.
+            # For custom_category, terraform plan can suggest the group configuration from mapped_groups in state.
             custom_category          = [
                 {
                     # id   = "24255"
@@ -276,7 +276,7 @@ resource "cato_wf_rule" "example_kitchen_sink" {
                     ]
                     # On accounts with advanced groups, use group in place of custom_category.
                     # group = [{ name = "Approved Applications" }]
-                    # For custom_category, mapped_groups shows the corresponding advanced groups in state.
+                    # For custom_category, terraform plan can suggest the group configuration from mapped_groups in state.
                     custom_category          = [
                         {
                             # id   = "24255"

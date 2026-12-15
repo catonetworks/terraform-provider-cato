@@ -34,6 +34,8 @@ resource "cato_application_control_rule" "simple" {
             name = "Slack"
           },
         ]
+        # Use the group attribute in place of the application selector above.
+        # group = [{ name = "Approved applications" }]
       }
       tracking = {
         event = {

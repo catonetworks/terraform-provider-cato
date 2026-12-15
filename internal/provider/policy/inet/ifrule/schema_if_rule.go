@@ -26,6 +26,7 @@ import (
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/idname"
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/policy/categorygroup"
 	utils "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/utils"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/validators"
 )
 
 func (r *InternetFwRuleResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
@@ -41,8 +42,10 @@ func addDestinationGroupSchema(parent map[string]schema.Attribute) {
 	destination.Validators = append(destination.Validators, destinationCategoryOrGroupValidator{})
 	category := destination.Attributes["custom_category"].(schema.SetNestedAttribute)
 	category.DeprecationMessage = "Use 'group' instead"
-	category.Description += " Conflicts with group in the same destination. On accounts with advanced group mapping, " +
-		"the provider sends the corresponding group and stores the custom category in Terraform state."
+	category.Description += " Conflicts with group in the same destination. When every configured category has an available group mapping, " +
+		"the provider sends the corresponding groups and stores the custom categories in Terraform state. " +
+		categorygroup.MigrationDescription
+	category.PlanModifiers = append(category.PlanModifiers, validators.CustomCategoryMigration())
 	destination.Attributes["custom_category"] = category
 	destination.Attributes["group"] = schema.SetNestedAttribute{
 		Description:   "Advanced groups for this destination. Conflicts with custom_category in the same destination.",
@@ -53,7 +56,7 @@ func addDestinationGroupSchema(parent map[string]schema.Attribute) {
 		PlanModifiers: []planmodifier.Set{idname.SetPlanModifier()},
 	}
 	destination.Attributes["mapped_groups"] = categorygroup.MappedGroupsAttribute()
-	destination.PlanModifiers = append(destination.PlanModifiers, categorygroup.MappedGroupsPlanModifier())
+	destination.PlanModifiers = append(destination.PlanModifiers, categorygroup.EmptyMappedGroupsPlanModifier())
 	parent["destination"] = destination
 }
 

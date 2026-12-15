@@ -11,9 +11,25 @@ import (
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/idname"
 )
 
-func ApplicationSchema(app schema.SingleNestedAttribute) schema.SingleNestedAttribute {
+const MigrationDescription = "The provider uses the original custom categories when a rule or exception category " +
+	"has no available group mapping. " +
+	"An update clears previously applied groups when it falls back to custom categories or removes the mapped criteria. " +
+	"On older policy schemas without the group field, updates keep the configured legacy custom categories. " +
+	"Removing the last legacy category clears it directly when there are no applied groups. " +
+	"When prior state contains matching mapped_groups, Terraform plan shows the replacement group configuration using the configured " +
+	"reference style (name or ID). With older state, run `terraform plan` with refresh enabled to recover the category-to-group pairings " +
+	"for mixed name and ID references."
+
+const GroupWriteFallbackDescription = "\n\nThe provider retries the rule with its configured custom categories when a validation error " +
+	"identifies an application group derived from those categories."
+
+func ApplicationSchema(app schema.SingleNestedAttribute, categoryModifiers ...planmodifier.Set) schema.SingleNestedAttribute {
 	category := app.Attributes["custom_category"].(schema.SetNestedAttribute)
 	category.DeprecationMessage = "Use 'group' instead"
+	if len(categoryModifiers) > 0 {
+		category.Description += " " + MigrationDescription
+		category.PlanModifiers = append(category.PlanModifiers, categoryModifiers...)
+	}
 	app.Attributes["custom_category"] = category
 	app.Attributes["group"] = schema.SetNestedAttribute{
 		Description:   "Group",
@@ -24,7 +40,7 @@ func ApplicationSchema(app schema.SingleNestedAttribute) schema.SingleNestedAttr
 		PlanModifiers: []planmodifier.Set{idname.SetPlanModifier()},
 	}
 	app.Attributes["mapped_groups"] = MappedGroupsAttribute()
-	app.PlanModifiers = append(app.PlanModifiers, MappedGroupsPlanModifier())
+	app.PlanModifiers = append(app.PlanModifiers, EmptyMappedGroupsPlanModifier())
 	app.Validators = append(app.Validators, exclusiveReferences{})
 	return app
 }

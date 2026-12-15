@@ -159,6 +159,8 @@ github.com/catonetworks/cato-go-sdk v1.5.2-0.20261214133406-d8f0ca2dbef5 h1:4Ews
 github.com/catonetworks/cato-go-sdk v1.5.2-0.20261214133406-d8f0ca2dbef5/go.mod h1:CTUFzwRLewmaXA1tgyG5zS+rmgH2w4fA9+fOlNAhd0g=
 github.com/catonetworks/cato-go-sdk v1.5.2-0.20261214133910-8fe3d1fe8b9b h1:yz1STOvkB5EqEa5JidWO81B996lFGmD2yFd/bMlixsY=
 github.com/catonetworks/cato-go-sdk v1.5.2-0.20261214133910-8fe3d1fe8b9b/go.mod h1:CTUFzwRLewmaXA1tgyG5zS+rmgH2w4fA9+fOlNAhd0g=
+github.com/catonetworks/cato-go-sdk v1.6.0 h1:B2LTAmn1ikuD/ASIYgkbmoHY5Wssx/VNXUAPlr2ocII=
+github.com/catonetworks/cato-go-sdk v1.6.0/go.mod h1:CTUFzwRLewmaXA1tgyG5zS+rmgH2w4fA9+fOlNAhd0g=
 github.com/ccojocar/zxcvbn-go v1.0.4 h1:FWnCIRMXPj43ukfX000kvBZvV6raSxakYr1nzyNrUcc=
 github.com/ccojocar/zxcvbn-go v1.0.4/go.mod h1:3GxGX+rHmueTUMvm5ium7irpyjmm7ikxYFOSJB21Das=
 github.com/census-instrumentation/opencensus-proto v0.2.1/go.mod h1:f6KPmirojxKA12rnyqOA5BBL4O983OfeGPqjHWSTneU=

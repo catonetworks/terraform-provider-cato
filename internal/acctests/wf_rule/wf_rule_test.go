@@ -70,8 +70,9 @@ func TestAccWanFw_Simple(t *testing.T) {
 func TestAccWanFw_ApplicationGroup(t *testing.T) {
 	acc.SkipByEnv(t)
 	groupID := os.Getenv("CATO_ACC_APPLICATION_GROUP_ID")
-	if groupID == "" {
-		t.Skip("Set CATO_ACC_APPLICATION_GROUP_ID to an advanced group for application criteria in the test account.")
+	categoryID := os.Getenv("CATO_ACC_APPLICATION_CUSTOM_CATEGORY_ID")
+	if groupID == "" && categoryID == "" {
+		t.Skip("Set a group fixture for application group support or a category fixture for legacy fallback.")
 	}
 	acc.RequireLive(t)
 
@@ -80,11 +81,66 @@ func TestAccWanFw_ApplicationGroup(t *testing.T) {
 	config := func(application string) string {
 		return cfg.prepareTfCfg(map[string]any{"Name": cfg.resName, "Application": application, "Enabled": false}, wanFwSimpleTFs[0])
 	}
-	categoryID := os.Getenv("CATO_ACC_APPLICATION_CUSTOM_CATEGORY_ID")
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: acc.TestAccProtoV6ProviderFactories,
 		PreCheck:                 acc.CheckCMAVars(t),
 		Steps:                    acc.CC2AGRuleSteps(config, target, "rule.application", categoryID, groupID),
+	})
+}
+
+func TestAccWanFw_UnnamedCategoryExceptions(t *testing.T) {
+	acc.SkipByEnv(t)
+	categoryID := os.Getenv("CATO_ACC_APPLICATION_CUSTOM_CATEGORY_ID")
+	if categoryID == "" {
+		t.Skip("Set CATO_ACC_APPLICATION_CUSTOM_CATEGORY_ID to a custom category in the test account.")
+	}
+	acc.RequireLive(t)
+	const target = "cato_wf_rule.unnamed"
+	config := acc.ProviderCfg() + fmt.Sprintf(`
+resource "cato_wf_rule" "unnamed" {
+  at = { position = "LAST_IN_POLICY" }
+  rule = {
+    name = %q
+    enabled = false
+    action = "ALLOW"
+    direction = "BOTH"
+    source = {}
+    destination = {}
+    application = {}
+    tracking = { event = { enabled = true } }
+    exceptions = [
+      {
+        direction = "BOTH"
+        connection_origin = "ANY"
+        service = {}
+        destination = {}
+        source = { ip = ["192.0.2.1"] }
+        application = { custom_category = [{ id = %q }] }
+      },
+      {
+        direction = "BOTH"
+        connection_origin = "ANY"
+        service = {}
+        destination = {}
+        source = { ip = ["192.0.2.2"] }
+        application = { custom_category = [{ id = %q }] }
+      },
+    ]
+  }
+}
+`, acc.GetRandName("wan_fw_unnamed_categories"), categoryID, categoryID)
+	check := resource.ComposeAggregateTestCheckFunc(
+		resource.TestCheckResourceAttr(target, "rule.exceptions.#", "2"),
+		resource.TestCheckResourceAttr(target, "rule.exceptions.0.application.custom_category.0.id", categoryID),
+		resource.TestCheckResourceAttr(target, "rule.exceptions.1.application.custom_category.0.id", categoryID),
+	)
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: acc.TestAccProtoV6ProviderFactories,
+		PreCheck:                 acc.CheckCMAVars(t),
+		Steps: []resource.TestStep{
+			{Config: config, Check: check},
+			{RefreshState: true, Check: check},
+		},
 	})
 }
 

@@ -33,21 +33,29 @@ func TestInternetFwRuleDestinationReferences(t *testing.T) {
 
 func testDestinationReferences(t *testing.T, operation string) {
 	t.Helper()
+	partial := categoryMappingResponse()
+	partial.Groups.CustomCategoryToGroupsMapping.Items = partial.Groups.CustomCategoryToGroupsMapping.Items[:1]
 	for _, tc := range []struct {
-		name      string
-		planField string
-		apiField  string
-		by        cato_models.ObjectRefBy
+		name, planField, apiField string
+		by                        cato_models.ObjectRefBy
+		incompleteMapping         *cato.GroupsCustomCategoryToGroupsMapping
 	}{
 		{name: "old account, CustomCategory IDs", planField: "custom_category", apiField: "custom_category", by: cato_models.ObjectRefByID},
 		{name: "old account, CustomCategory Names", planField: "custom_category", apiField: "custom_category", by: cato_models.ObjectRefByName},
 		{name: "new account, CustomCategory IDs", planField: "custom_category", apiField: "group", by: cato_models.ObjectRefByID},
 		{name: "new account, CustomCategory Names", planField: "custom_category", apiField: "group", by: cato_models.ObjectRefByName},
+		{
+			name: "missing exception mapping keeps all categories", planField: "custom_category", apiField: "custom_category",
+			by: cato_models.ObjectRefByName, incompleteMapping: partial,
+		},
 		{name: "Group IDs", planField: "group", apiField: "group", by: cato_models.ObjectRefByID},
 		{name: "Group Names", planField: "group", apiField: "group", by: cato_models.ObjectRefByName},
 	} {
 		mapped := tc.planField == "custom_category" && tc.apiField == "group"
 		if operation == "Read after migration" && !mapped {
+			continue
+		}
+		if operation == "Read" && tc.incompleteMapping != nil {
 			continue
 		}
 		t.Run(tc.name, func(t *testing.T) {
@@ -57,10 +65,14 @@ func testDestinationReferences(t *testing.T, operation string) {
 			paging := cato_models.PagingInput{Limit: 100}
 
 			var mappingCall *mock.Call
-			if mapped {
+			switch {
+			case mapped:
 				mappingCall = api.EXPECT().GroupsCustomCategoryToGroupsMapping(mock.Anything, "account-123", paging).
 					Return(categoryMappingResponse(), nil).Once()
-			} else if tc.planField == "custom_category" {
+			case tc.incompleteMapping != nil:
+				mappingCall = api.EXPECT().GroupsCustomCategoryToGroupsMapping(mock.Anything, "account-123", paging).
+					Return(tc.incompleteMapping, nil).Once()
+			case tc.planField == "custom_category":
 				mappingCall = api.EXPECT().GroupsCustomCategoryToGroupsMapping(mock.Anything, "account-123", paging).
 					Return(nil, categoryMappingGraphQLError(mappingUnavailableMessage)).Once()
 			}
@@ -219,6 +231,8 @@ func destinationReferenceGroupResponse() *cato_models.InternetFirewallRule {
 
 func TestInternetFwRuleCreateCustomCategoryMappingErrors(t *testing.T) {
 	t.Parallel()
+	unavailable := categoryMappingResponse()
+	unavailable.Groups.CustomCategoryToGroupsMapping.Items[0].GroupAvailable = false
 	for _, tc := range []struct {
 		name      string
 		result    *cato.GroupsCustomCategoryToGroupsMapping
@@ -227,7 +241,8 @@ func TestInternetFwRuleCreateCustomCategoryMappingErrors(t *testing.T) {
 	}{
 		{name: "rollout fallback with HTTP 400", err: categoryMappingHTTPValidationError()},
 		{name: "other API error", err: categoryMappingGraphQLError("access denied"), wantError: "access denied"},
-		{name: "unmapped category", result: &cato.GroupsCustomCategoryToGroupsMapping{}, wantError: "cc-training"},
+		{name: "empty successful lookup falls back", result: &cato.GroupsCustomCategoryToGroupsMapping{}},
+		{name: "unavailable group falls back", result: unavailable},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -410,12 +425,19 @@ func expectDestinationMutation(
 func TestInternetFwRuleUpdateClearsOmittedCategoryCriteria(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name, field string
-		mapped      bool
+		name, field   string
+		mapped        bool
+		incomplete    bool
+		keepException bool
 	}{
 		{name: "direct groups", field: "group"},
 		{name: "mapped categories", field: "custom_category", mapped: true},
 		{name: "legacy categories", field: "custom_category"},
+		{name: "legacy categories after an incomplete lookup", field: "custom_category", incomplete: true},
+		{
+			name:  "missing mapping for removed destination with retained exception",
+			field: "custom_category", incomplete: true, keepException: true,
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -435,13 +457,28 @@ func TestInternetFwRuleUpdateClearsOmittedCategoryCriteria(t *testing.T) {
 			desired := NewMinimalInternetFwRuleModel("rule-123")
 			desiredAttrs := desired.Rule.Attributes()
 			desiredAttrs["destination"] = types.ObjectNull(IfwDestAttrTypes)
+			if tc.keepException {
+				desiredAttrs["exceptions"] = attrs["exceptions"]
+			}
 			desired.Rule = types.ObjectValueMust(InternetFirewallRuleRuleAttrTypes, desiredAttrs)
 			require.Empty(t, plan.Set(ctx, desired))
 			if tc.field == "custom_category" {
 				lookup := api.EXPECT().GroupsCustomCategoryToGroupsMapping(mock.Anything, account, cato_models.PagingInput{Limit: 100})
-				if tc.mapped {
-					lookup.Return(categoryMappingResponse(), nil).Once()
-				} else {
+				switch {
+				case tc.mapped:
+					mappingCall := lookup.Return(categoryMappingResponse(), nil).Once()
+					api.EXPECT().PolicyInternetFirewallDestinationGroups(mock.Anything, account, "rule-123").
+						Return(destinationReferenceGroupResponse(), nil).Once().NotBefore(mappingCall)
+				case tc.incomplete:
+					partial := categoryMappingResponse()
+					items := partial.Groups.CustomCategoryToGroupsMapping.Items
+					if tc.keepException {
+						partial.Groups.CustomCategoryToGroupsMapping.Items = items[1:]
+					} else {
+						partial.Groups.CustomCategoryToGroupsMapping.Items = items[:1]
+					}
+					lookup.Return(partial, nil).Once()
+				default:
 					lookup.Return(nil, categoryMappingGraphQLError(mappingUnavailableMessage)).Once()
 				}
 			}
@@ -451,7 +488,12 @@ func TestInternetFwRuleUpdateClearsOmittedCategoryCriteria(t *testing.T) {
 				Run(func(_ context.Context, _ *cato_models.InternetFirewallPolicyMutationInput, input cato_models.InternetFirewallUpdateRuleInput,
 					_ string, _ ...clientv2.RequestInterceptor) {
 					require.NotNil(t, input.Rule.Destination)
-					require.Equal(t, []*cato_models.InternetFirewallRuleExceptionInput{}, input.Rule.Exceptions)
+					if tc.keepException {
+						require.Len(t, input.Rule.Exceptions, 1)
+						assertDestinationMutationRefs(t, input.Rule.Exceptions[0].Destination, "custom_category", cato_models.ObjectRefByID, exceptionDestinationRefs)
+					} else {
+						require.Equal(t, []*cato_models.InternetFirewallRuleExceptionInput{}, input.Rule.Exceptions)
+					}
 					if tc.field == "group" || tc.mapped {
 						require.Equal(t, []*cato_models.GroupRefInput{}, input.Rule.Destination.Group)
 						require.Nil(t, input.Rule.Destination.CustomCategory)
@@ -462,8 +504,12 @@ func TestInternetFwRuleUpdateClearsOmittedCategoryCriteria(t *testing.T) {
 				}).Return(SuccessfulUpdateRuleResponse("rule-123"), nil).Once()
 			api.EXPECT().PolicyInternetFirewallPublishPolicyRevision(mock.Anything, mock.Anything, mock.Anything, account).
 				Return(nil, nil).Once()
-			api.EXPECT().PolicyInternetFirewall(mock.Anything, mock.Anything, account).
-				Return(InternetFirewallPolicyResponseWithRule(MinimalAPIRule("test-ifw-rule", 10)), nil).Once()
+			policy := InternetFirewallPolicyResponseWithRule(MinimalAPIRule("test-ifw-rule", 10))
+			if tc.keepException {
+				policy = destinationReferencePolicyResponse("custom_category")
+				policy.Policy.InternetFirewall.Policy.Rules[0].Rule.Destination.CustomCategory = nil
+			}
+			api.EXPECT().PolicyInternetFirewall(mock.Anything, mock.Anything, account).Return(policy, nil).Once()
 			if tc.field == "group" || tc.mapped {
 				api.EXPECT().PolicyInternetFirewallDestinationGroups(mock.Anything, account, "rule-123").
 					Return(&cato_models.InternetFirewallRule{ID: "rule-123"}, nil).Once()
@@ -474,7 +520,15 @@ func TestInternetFwRuleUpdateClearsOmittedCategoryCriteria(t *testing.T) {
 			require.Empty(t, response.State.Get(ctx, &model))
 			destination := model.Rule.Attributes()["destination"].(types.Object)
 			require.Empty(t, destination.Attributes()["group"].(types.Set).Elements())
-			require.Empty(t, model.Rule.Attributes()["exceptions"].(types.Set).Elements())
+			require.Empty(t, destination.Attributes()["custom_category"].(types.Set).Elements())
+			exceptions := model.Rule.Attributes()["exceptions"].(types.Set).Elements()
+			if tc.keepException {
+				require.Len(t, exceptions, 1)
+				exception := exceptions[0].(types.Object)
+				assertStateDestinationRefs(t, exception.Attributes()["destination"].(types.Object), "custom_category", exceptionDestinationRefs, false)
+			} else {
+				require.Empty(t, exceptions)
+			}
 		})
 	}
 }

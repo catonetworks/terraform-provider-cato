@@ -58,7 +58,7 @@ func (c *sdkClient) PolicyTLSInspectAddRule(
 	accountID string,
 	interceptors ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.PolicyTLSInspectAddRule, error) {
-	interceptors = append(interceptors, categorygroup.ApplicationWireFields("tlsInspectAddRuleInput", false, false))
+	interceptors = append(interceptors, categorygroup.ApplicationWireFields("tlsInspectAddRuleInput", false, false, nil))
 	return c.resource.client.Catov2.PolicyTLSInspectAddRule(ctx, input, accountID, interceptors...)
 }
 
@@ -99,7 +99,7 @@ func (c *sdkClient) PolicyTLSInspectUpdateRule(
 ) (*cato_go_sdk.PolicyTLSInspectUpdateRule, error) {
 	clearGroup := input.Rule != nil && input.Rule.Application != nil && len(input.Rule.Application.Group) == 0 &&
 		input.Rule.Application.Group != nil
-	interceptors = append(interceptors, categorygroup.ApplicationWireFields("tlsInspectUpdateRuleInput", true, clearGroup))
+	interceptors = append(interceptors, categorygroup.ApplicationWireFields("tlsInspectUpdateRuleInput", true, clearGroup, nil))
 	return c.resource.client.Catov2.PolicyTLSInspectUpdateRule(ctx, input, accountID, interceptors...)
 }
 

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
 
@@ -22,7 +24,16 @@ import (
 // ApplicationWireFields omits unsupported or unused fields from full
 // application inputs, whose generated JSON tags serialize nil slices as null.
 // The resource uses the mutation status and ID, then reads the applied rule separately.
-func ApplicationWireFields(variable string, update, clearGroup bool) clientv2.RequestInterceptor {
+func ApplicationWireFields(variable string, update, clearGroup bool, clearExceptions map[int]bool) clientv2.RequestInterceptor {
+	return ApplicationWireRequest(func(body map[string]any) {
+		if variable != "" {
+			rewriteApplications(body, variable, update, clearGroup, clearExceptions)
+		}
+	})
+}
+
+// ApplicationWireRequest omits application group selections and optionally rewrites mutation variables.
+func ApplicationWireRequest(rewrite func(map[string]any)) clientv2.RequestInterceptor {
 	return func(ctx context.Context, req *http.Request, info *clientv2.GQLRequestInfo, res any, next clientv2.RequestInterceptorFunc) error {
 		var body map[string]any
 		decoder := json.NewDecoder(req.Body)
@@ -40,8 +51,8 @@ func ApplicationWireFields(variable string, update, clearGroup bool) clientv2.Re
 		}
 		body["query"] = query
 		info.Request.Query = query
-		if variable != "" {
-			rewriteApplications(body, variable, update, clearGroup)
+		if rewrite != nil {
+			rewrite(body)
 		}
 
 		raw, err := json.Marshal(body)
@@ -57,21 +68,44 @@ func ApplicationWireFields(variable string, update, clearGroup bool) clientv2.Re
 	}
 }
 
-func rewriteApplications(body map[string]any, variable string, update, clearGroup bool) {
+func rewriteApplications(body map[string]any, variable string, update, clearGroup bool, clearExceptions map[int]bool) {
 	vars, _ := body["variables"].(map[string]any)
 	input, _ := vars[variable].(map[string]any)
 	rule, _ := input["rule"].(map[string]any)
 	rewriteApplicationFields(rule, !update, clearGroup)
 	exceptions, _ := rule["exceptions"].([]any)
-	for _, item := range exceptions {
+	for i, item := range exceptions {
 		exception, _ := item.(map[string]any)
-		rewriteApplicationFields(exception, true, false)
+		rewriteApplicationFields(exception, true, clearExceptions[i])
 	}
 }
 
 // LegacyApplicationQuery omits application group selections from a policy response.
 func LegacyApplicationQuery() clientv2.RequestInterceptor {
-	return ApplicationWireFields("", false, false)
+	return ApplicationWireRequest(nil)
+}
+
+var ErrGroupFieldUnavailable = errors.New("the policy schema does not support groups")
+
+func MatchesGroupFieldError(err error, schemaType string) bool {
+	return errors.Is(err, ErrGroupFieldUnavailable) ||
+		MatchesSchemaError(err, fmt.Sprintf(`Cannot query field "group" on type %q.`, schemaType))
+}
+
+// ProbeGroupField reports the unsupported field without retrying the policy query.
+func ProbeGroupField(schemaType string) clientv2.RequestInterceptor {
+	return func(ctx context.Context, req *http.Request, info *clientv2.GQLRequestInfo, res any, next clientv2.RequestInterceptorFunc) error {
+		err := next(ctx, req, info, res)
+		if MatchesGroupFieldError(err, schemaType) {
+			return ErrGroupFieldUnavailable
+		}
+		return err
+	}
+}
+
+// IsGroupClear detects an explicit clear before the SDK serializes full inputs.
+func IsGroupClear(group []*cato_models.GroupRefInput) bool {
+	return group != nil && len(group) == 0
 }
 
 func rewriteApplicationFields(rule map[string]any, full, clearGroup bool) {

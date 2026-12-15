@@ -24,7 +24,12 @@ var (
 	_ resource.Resource                = &InternetFwRuleResource{}
 	_ resource.ResourceWithConfigure   = &InternetFwRuleResource{}
 	_ resource.ResourceWithImportState = &InternetFwRuleResource{}
+	_ resource.ResourceWithModifyPlan  = &InternetFwRuleResource{}
 )
+
+func (r *InternetFwRuleResource) ModifyPlan(_ context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	categorygroup.KeepMappedGroupsOnNoOp(req, resp)
+}
 
 type InternetFwRuleResource struct {
 	Client    *catoclient.Service
@@ -167,6 +172,9 @@ func (r *InternetFwRuleResource) Create(ctx context.Context, req resource.Create
 	}
 
 	r.writeAppliedRuleState(ctx, plan, effectiveRuleID, readGroups, mapping, &resp.State, &resp.Diagnostics)
+	if resp.Private != nil {
+		categorygroup.Mapping(mapping).SaveMigrationMappings(ctx, resp.State, "destination", resp.Private, &resp.Diagnostics)
+	}
 }
 
 func (r *InternetFwRuleResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -235,8 +243,7 @@ func (r *InternetFwRuleResource) Read(ctx context.Context, req resource.ReadRequ
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	diags = resp.State.SetAttribute(ctx, path.Root("rule"), ruleInput)
-	resp.Diagnostics.Append(diags...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("rule"), ruleInput)...)
 
 	// Reflect the sub-policy that currently owns the rule so config drift forces
 	// replacement (sub_policy_id is immutable).
@@ -251,15 +258,14 @@ func (r *InternetFwRuleResource) Read(ctx context.Context, req resource.ReadRequ
 	diags = resp.State.SetAttribute(ctx, path.Root("at"), curAtObj)
 	resp.Diagnostics.Append(diags...)
 	resp.Diagnostics.Append(diagstmp...)
-	if resp.Diagnostics.HasError() {
-		return
+	if resp.Private != nil {
+		categorygroup.Mapping(groups.mapping).SaveMigrationMappings(ctx, resp.State, "destination", resp.Private, &resp.Diagnostics)
 	}
 }
 
 func (r *InternetFwRuleResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var plan InternetFirewallRule
-	diags := req.Plan.Get(ctx, &plan)
-	resp.Diagnostics.Append(diags...)
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -359,6 +365,9 @@ func (r *InternetFwRuleResource) Update(ctx context.Context, req resource.Update
 	}
 
 	r.writeAppliedRuleState(ctx, plan, input.Update.ID, readGroups, mapping, &resp.State, &resp.Diagnostics)
+	if resp.Private != nil {
+		categorygroup.Mapping(mapping).SaveMigrationMappings(ctx, resp.State, "destination", resp.Private, &resp.Diagnostics)
+	}
 }
 
 func (r *InternetFwRuleResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -413,33 +422,88 @@ func (r *InternetFwRuleResource) prepareDestinationGroups(
 	input *HydrateIfwAPITypes,
 	diags *diag.Diagnostics,
 ) (categoryGroupMapping, bool) {
-	destination, _ := rule.Attributes()["destination"].(types.Object)
-	priorDestination, _ := priorRule.Attributes()["destination"].(types.Object)
-	clearDestinationRefs := !destination.IsUnknown() &&
-		!destinationHasReferences(destination, "group") && !destinationHasReferences(destination, "custom_category")
-	hasCategories := ruleHasDestinationReferences(rule, "custom_category")
-	hadCategories := clearDestinationRefs && destinationHasReferences(priorDestination, "custom_category")
-
-	var mapping categoryGroupMapping
-	if hasCategories || hadCategories {
-		mapping = categoryGroupMapping(categorygroup.Load(ctx, r.resourceAPI(), r.Client.AccountId, diags))
-		if diags.HasError() {
-			return nil, false
-		}
+	mapping := categoryGroupMapping(categorygroup.ForRuleMutation(
+		ctx, r.resourceAPI(), r.Client.AccountId, rule, priorRule, "destination", diags,
+	))
+	if diags.HasError() {
+		return nil, false
 	}
-	usesMappedCategories := mapping != nil && hasCategories
+	groupClears := categorygroup.Mapping(mapping).GroupsToClear(rule, priorRule, "destination",
+		func(id string) categorygroup.AppliedGroups {
+			return r.appliedDestinationGroupRefs(ctx, id, diags)
+		})
+	if diags.HasError() {
+		return nil, false
+	}
+	if groupClears.Unsupported {
+		mapping = nil
+	}
+	usesMappedCategories := mapping != nil && ruleHasDestinationReferences(rule, "custom_category")
 	if usesMappedCategories {
 		mapping.apply(input, diags)
 	}
-
-	clearGroup := clearDestinationRefs && categorygroup.Mapping(mapping).ClearsGroups(priorDestination)
-	clearCategory := clearDestinationRefs && categorygroup.Mapping(mapping).ClearsLegacyCategories(priorDestination)
+	clearGroup, clearCategory := destinationClearFields(rule, priorRule, categorygroup.Mapping(mapping), groupClears)
 	prepareDestinationClears(input.Update.Rule, clearGroup, clearCategory)
-
+	prepareExceptionDestinationGroupClears(input.Update.Rule.Exceptions, groupClears.Exceptions)
 	prepareExceptionClears(input.Update.Rule, rule, priorRule)
 
-	return mapping, clearGroup || usesMappedCategories || ruleHasDestinationReferences(rule, "group") ||
-		ruleHasDestinationReferences(priorRule, "group") || ruleHasDestinationReferences(priorRule, "mapped_groups")
+	return mapping, ruleHasDestinationReferences(rule, "group") || !groupClears.Unsupported &&
+		(clearGroup || len(groupClears.Exceptions) > 0 || usesMappedCategories || ruleHasDestinationReferences(priorRule, "group"))
+}
+
+func destinationClearFields(
+	plan, prior types.Object, mapping categorygroup.Mapping, clears categorygroup.GroupClears,
+) (group, category bool) {
+	destination, _ := plan.Attributes()["destination"].(types.Object)
+	previous, _ := prior.Attributes()["destination"].(types.Object)
+	if clears.Unsupported || clears.Rule.CustomCategory || destination.IsUnknown() ||
+		destinationHasReferences(destination, "group") || destinationHasReferences(destination, "custom_category") {
+		return clears.Rule.Group, clears.Rule.CustomCategory
+	}
+	return clears.Rule.Group || mapping.ClearsGroups(previous), clears.Rule.CustomCategory || mapping.ClearsLegacyCategories(previous)
+}
+
+func prepareExceptionDestinationGroupClears(
+	exceptions []*cato_models.InternetFirewallRuleExceptionInput, clears map[int]categorygroup.ReferenceClear,
+) {
+	for index, exception := range exceptions {
+		fields, ok := clears[index]
+		if !ok {
+			continue
+		}
+		if exception.Destination == nil {
+			exception.Destination = &cato_models.InternetFirewallDestinationInput{}
+		}
+		fields.Apply(&exception.Destination.CustomCategory, &exception.Destination.Group)
+	}
+}
+
+func (r *InternetFwRuleResource) appliedDestinationGroupRefs(
+	ctx context.Context, id string, diags *diag.Diagnostics,
+) categorygroup.AppliedGroups {
+	rule, err := r.resourceAPI().PolicyInternetFirewallDestinationGroups(ctx, r.Client.AccountId, id)
+	if categorygroup.MatchesSchemaError(err, `Cannot query field "group" on type "InternetFirewallDestination".`) {
+		return categorygroup.AppliedGroups{Unsupported: true}
+	}
+	if err != nil {
+		diags.AddError("Cannot read Internet Firewall destination groups", err.Error())
+		return categorygroup.AppliedGroups{}
+	}
+	if rule == nil {
+		diags.AddError("Cannot read Internet Firewall destination groups", fmt.Sprintf("Rule %q was missing from the policy.", id))
+		return categorygroup.AppliedGroups{}
+	}
+	exceptions := make(map[string][]string, len(rule.Exceptions))
+	for _, exception := range rule.Exceptions {
+		if exception != nil && exception.Destination != nil {
+			exceptions[exception.Name] = append(exceptions[exception.Name], categorygroup.GroupRefIDs(exception.Destination.Group)...)
+		}
+	}
+	groups := categorygroup.AppliedGroups{Exceptions: exceptions}
+	if rule.Destination != nil {
+		groups.Rule = categorygroup.GroupRefIDs(rule.Destination.Group)
+	}
+	return groups
 }
 
 func prepareExceptionClears(update *cato_models.InternetFirewallUpdateRuleDataInput, plan, priorRule types.Object) {
@@ -459,7 +523,9 @@ func prepareDestinationClears(rule *cato_models.InternetFirewallUpdateRuleDataIn
 	}
 	if clearGroup {
 		rule.Destination.Group = []*cato_models.GroupRefInput{}
-		rule.Destination.CustomCategory = nil
+		if len(rule.Destination.CustomCategory) == 0 {
+			rule.Destination.CustomCategory = nil
+		}
 	}
 	if clearCategory {
 		rule.Destination.CustomCategory = []*cato_models.CustomCategoryRefInput{}

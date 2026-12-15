@@ -2110,8 +2110,8 @@ func hydrateWanNetworkRuleState(
 			diags = append(diags, diagstmp...)
 
 			// // /// /// /// / Rule -> Exceptions -> Application // /// /// /// /// /
-			curExceptionApplicationObj, diagstmp := mapping.ApplicationState(
-				ctx, WanNetworkExceptionApplicationAttrTypes, categorygroup.ExceptionApplication(state.Rule, ruleException.Name),
+			curExceptionApplicationObj, diagstmp := categorygroup.Mapping(nil).ApplicationState(
+				ctx, WanNetworkExceptionApplicationAttrTypes, types.Object{},
 				idname.ParseIDNameSet(ctx, ruleException.Application.Group, &diags),
 				map[string]attr.Value{
 					"application":     idname.ParseIDNameSet(ctx, ruleException.Application.Application, &diags),
@@ -2153,7 +2153,7 @@ func hydrateWanNetworkRuleState(
 		}
 		curRuleExceptionsObj, diagstmp := types.SetValue(WanNetworkExceptionObjectType, exceptions)
 		diags = append(diags, diagstmp...)
-		ruleInput.Exceptions = curRuleExceptionsObj
+		ruleInput.Exceptions = mapping.RestoreExceptionCategories(ctx, state.Rule, curRuleExceptionsObj, &diags)
 	} else {
 		// Use empty set instead of null to match schema expectations
 		curRuleExceptionsObj, diagstmp := types.SetValue(WanNetworkExceptionObjectType, []attr.Value{})

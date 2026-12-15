@@ -38,7 +38,7 @@ resource "cato_if_rule" "block_test_com_for_remote_users" {
       ]
       # Optional advanced group. Use either group or custom_category in a destination.
       # group = [{ name = "Approved Destinations" }]
-      # For custom_category, mapped_groups shows the corresponding advanced groups in state.
+      # For custom_category, terraform plan can suggest the group configuration from mapped_groups in state.
     }
     source = {}
     tracking = {
