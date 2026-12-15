@@ -56,7 +56,8 @@ func (r *groupMembersResource) Schema(_ context.Context, _ resource.SchemaReques
 							},
 						},
 						"type": schema.StringAttribute{
-							Description: "Member type: DEVICE, FLOATING_SUBNET, GLOBAL_IP_RANGE, HOST, NETWORK_INTERFACE, SITE, " +
+							Description: "Member type: APPLICATION, APPLICATION_CATEGORY, CUSTOM_APPLICATION, DEVICE, DOMAIN, " +
+								"FLOATING_SUBNET, FQDN, GLOBAL_IP_RANGE, HOST, NETWORK_INTERFACE, SERVICE, SITE, " +
 								"SITE_NETWORK_SUBNET, VLAN",
 							Required: true,
 							Validators: []validator.String{
