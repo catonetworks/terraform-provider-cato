@@ -368,6 +368,27 @@ func appendSocketConfiguration(ctx context.Context, sockets []types.Object, seri
 	return append(sockets, tfSocketObj)
 }
 
+func parseSocketAddOnCards(
+	ctx context.Context,
+	cards []*cato_go_sdk.SiteSocketAddOnCardList_Site_SocketAddOnCardList_Items,
+	diags *diag.Diagnostics,
+) types.List {
+	items := make([]socketAddOnCard, 0, len(cards))
+	for _, card := range cards {
+		if card == nil {
+			diags.AddError("invalid socket add-on card", "The API returned a null entry in the card list.")
+			return types.ListNull(socketAddOnCardObjectType)
+		}
+		items = append(items, socketAddOnCard{
+			ExpansionSlotNumber: types.StringValue(string(card.ExpansionSlotNumber)),
+			Type:                types.StringValue(string(card.Type)),
+		})
+	}
+	list, listDiags := types.ListValueFrom(ctx, socketAddOnCardObjectType, items)
+	diags.Append(listDiags...)
+	return list
+}
+
 // isDhcpSettingsExplicit returns true when dhcp_settings was explicitly set in config or state
 // (i.e. the object is non-null), even if the value is ACCOUNT_DEFAULT.
 // Returns false when dhcp_settings is null (user never configured it).
@@ -559,15 +580,16 @@ func convertHydrateSocketSiteStateValues(
 	newState := *priorNewState
 	defer func() { *priorNewState = newState }()
 	newState = SocketSite{
-		ID:             types.StringValue(siteID),
-		Name:           types.StringValue(siteGeneralDetails.GetSite().GetName()),
-		ConnectionType: connectionTypeFromSocketConfiguration(siteSocketConfiguration),
-		SiteType:       types.StringPointerValue((*string)(siteGeneralDetails.GetSiteType())),
-		Description:    convert.StringPointerValue(siteGeneralDetails.GetDescription(), state.Description),
-		IsCloudRouter:  state.IsCloudRouter,
-		NativeRange:    r.parseNativeRange(ctx, cfg, networkRange, defaultInterface, state.NativeRange, diags),
-		SiteLocation:   r.parseSiteLocation(ctx, siteDetails, state.SiteLocation, diags),
-		Sockets:        r.parseSockets(ctx, siteSocketConfiguration, diags),
+		ID:               types.StringValue(siteID),
+		Name:             types.StringValue(siteGeneralDetails.GetSite().GetName()),
+		ConnectionType:   connectionTypeFromSocketConfiguration(siteSocketConfiguration),
+		SiteType:         types.StringPointerValue((*string)(siteGeneralDetails.GetSiteType())),
+		Description:      convert.StringPointerValue(siteGeneralDetails.GetDescription(), state.Description),
+		IsCloudRouter:    state.IsCloudRouter,
+		NativeRange:      r.parseNativeRange(ctx, cfg, networkRange, defaultInterface, state.NativeRange, diags),
+		SiteLocation:     r.parseSiteLocation(ctx, siteDetails, state.SiteLocation, diags),
+		Sockets:          r.parseSockets(ctx, siteSocketConfiguration, diags),
+		SocketAddOnCards: state.SocketAddOnCards,
 	}
 }
 

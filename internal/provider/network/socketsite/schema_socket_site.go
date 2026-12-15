@@ -59,6 +59,22 @@ func (r *socketSiteResource) Schema(_ context.Context, _ resource.SchemaRequest,
 			"native_range":  r.schemaNativeRange(),
 			"site_location": r.schemaSiteLocation(),
 			"sockets":       r.schemaSockets(),
+			"socket_add_on_cards": schema.ListNestedAttribute{
+				Description: "Configured socket add-on cards in expansion-slot order. Empty when no cards are configured.",
+				Computed:    true,
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"expansion_slot_number": schema.StringAttribute{
+							Description: "Expansion slot occupied by the card.",
+							Computed:    true,
+						},
+						"type": schema.StringAttribute{
+							Description: "Type of socket add-on card.",
+							Computed:    true,
+						},
+					},
+				},
+			},
 		},
 	}
 }

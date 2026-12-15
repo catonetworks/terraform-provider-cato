@@ -9,15 +9,16 @@ import (
 )
 
 type SocketSite struct {
-	ID             types.String `tfsdk:"id"`
-	Name           types.String `tfsdk:"name"`
-	ConnectionType types.String `tfsdk:"connection_type"`
-	SiteType       types.String `tfsdk:"site_type"`
-	Description    types.String `tfsdk:"description"`
-	IsCloudRouter  types.Bool   `tfsdk:"is_cloud_router"`
-	NativeRange    types.Object `tfsdk:"native_range"`
-	SiteLocation   types.Object `tfsdk:"site_location"`
-	Sockets        types.Set    `tfsdk:"sockets"` // []Socket
+	ID               types.String `tfsdk:"id"`
+	Name             types.String `tfsdk:"name"`
+	ConnectionType   types.String `tfsdk:"connection_type"`
+	SiteType         types.String `tfsdk:"site_type"`
+	Description      types.String `tfsdk:"description"`
+	IsCloudRouter    types.Bool   `tfsdk:"is_cloud_router"`
+	NativeRange      types.Object `tfsdk:"native_range"`
+	SiteLocation     types.Object `tfsdk:"site_location"`
+	Sockets          types.Set    `tfsdk:"sockets"` // []Socket
+	SocketAddOnCards types.List   `tfsdk:"socket_add_on_cards"`
 }
 
 type NativeRange struct {
@@ -79,6 +80,16 @@ var SocketTypes = map[string]attr.Type{
 	"is_primary":    types.BoolType,
 	"platform":      types.StringType,
 }
+
+type socketAddOnCard struct {
+	ExpansionSlotNumber types.String `tfsdk:"expansion_slot_number"`
+	Type                types.String `tfsdk:"type"`
+}
+
+var socketAddOnCardObjectType = types.ObjectType{AttrTypes: map[string]attr.Type{
+	"expansion_slot_number": types.StringType,
+	"type":                  types.StringType,
+}}
 
 // InterfaceByConnType maps each socket site connection type to a default socket interface index.
 // Note: InterfaceIndex (e.g. "LAN_1") is not the same as InterfaceID (e.g. 479631);  SocketInterfaceIDEnum is about Index, not ID.

@@ -10,11 +10,14 @@ import (
 	cato_go_sdk "github.com/catonetworks/cato-go-sdk"
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
 	diag "github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/dhcp"
 )
 
 type Client interface {
+	SiteSocketAddOnCardList(ctx context.Context, accountID string, input cato_models.SiteSocketAddOnCardListInput,
+		interceptors ...clientv2.RequestInterceptor) (*cato_go_sdk.SiteSocketAddOnCardList, error)
 	SiteAddSocketSite(ctx context.Context, addSocketSiteInput cato_models.AddSocketSiteInput, accountID string,
 		interceptors ...clientv2.RequestInterceptor) (*cato_go_sdk.SiteAddSocketSite, error)
 	SiteSocketConfiguration(ctx context.Context, input cato_models.SiteSocketConfigurationInput, accountID string,
@@ -85,6 +88,22 @@ func (r *socketSiteResource) fetchSocketConfiguration(ctx context.Context, siteI
 	return socketConfiguration.GetSite().GetSiteSocketConfiguration()
 }
 
+func (r *socketSiteResource) readSocketAddOnCards(ctx context.Context, siteID string, diags *diag.Diagnostics) types.List {
+	result, err := r.resourceAPI().SiteSocketAddOnCardList(ctx, r.client.AccountId, cato_models.SiteSocketAddOnCardListInput{
+		Site: &cato_models.SiteRefInput{By: cato_models.ObjectRefByID, Input: siteID},
+	})
+	if err != nil {
+		diags.AddError(fmt.Sprintf("failed to fetch socket add-on cards for site '%s'", siteID), err.Error())
+		return types.ListNull(socketAddOnCardObjectType)
+	}
+	payload := result.GetSite().GetSocketAddOnCardList()
+	if payload == nil {
+		diags.AddError(fmt.Sprintf("socket add-on cards for site '%s' were not returned", siteID), "")
+		return types.ListNull(socketAddOnCardObjectType)
+	}
+	return parseSocketAddOnCards(ctx, payload.Items, diags)
+}
+
 // ResourceClient contains only the SDK operations used by this resource.
 type ResourceClient interface {
 	EntityLookup(
@@ -137,6 +156,8 @@ type ResourceClient interface {
 		accountID string,
 		interceptors ...clientv2.RequestInterceptor,
 	) (*cato_go_sdk.SiteSocketConfiguration, error)
+	SiteSocketAddOnCardList(ctx context.Context, accountID string, input cato_models.SiteSocketAddOnCardListInput,
+		interceptors ...clientv2.RequestInterceptor) (*cato_go_sdk.SiteSocketAddOnCardList, error)
 	SiteUpdateHa(
 		ctx context.Context,
 		accountID string,
@@ -268,6 +289,15 @@ func (c *sdkClient) SiteSocketConfiguration(
 	interceptors ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.SiteSocketConfiguration, error) {
 	return c.resource.getSocketSiteClient().SiteSocketConfiguration(ctx, input, accountID, interceptors...)
+}
+
+func (c *sdkClient) SiteSocketAddOnCardList(
+	ctx context.Context,
+	accountID string,
+	input cato_models.SiteSocketAddOnCardListInput,
+	interceptors ...clientv2.RequestInterceptor,
+) (*cato_go_sdk.SiteSocketAddOnCardList, error) {
+	return c.resource.getSocketSiteClient().SiteSocketAddOnCardList(ctx, accountID, input, interceptors...)
 }
 
 func (c *sdkClient) SiteUpdateHa(

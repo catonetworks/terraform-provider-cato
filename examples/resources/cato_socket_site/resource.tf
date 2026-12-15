@@ -61,3 +61,7 @@ resource "cato_socket_site" "branch_site" {
     timezone     = "Europe/Paris"
   }
 }
+
+output "branch_site_socket_add_on_cards" {
+  value = cato_socket_site.branch_site.socket_add_on_cards
+}

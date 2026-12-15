@@ -165,6 +165,7 @@ func (r *socketSiteResource) Create(ctx context.Context, req resource.CreateRequ
 		return
 	}
 
+	plan.SocketAddOnCards = types.ListValueMust(socketAddOnCardObjectType, nil)
 	hydratedState, siteExists := r.hydrateCreatedSocketSite(ctx, &cfg, plan, siteID, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
@@ -173,6 +174,7 @@ func (r *socketSiteResource) Create(ctx context.Context, req resource.CreateRequ
 	// if the site is still not visible, keep minimal state to avoid losing created resource
 	if !siteExists {
 		fallbackState := convertCreateValues(cfg, siteID)
+		fallbackState.SocketAddOnCards = plan.SocketAddOnCards
 		tflog.Warn(ctx, "site not found after create; preserving minimal state until next refresh")
 		diags = resp.State.Set(ctx, &fallbackState)
 		resp.Diagnostics.Append(diags...)
@@ -213,6 +215,11 @@ func (r *socketSiteResource) Read(ctx context.Context, req resource.ReadRequest,
 	if !siteExists {
 		tflog.Warn(ctx, "site not found, site resource removed")
 		resp.State.RemoveResource(ctx)
+		return
+	}
+
+	hydratedState.SocketAddOnCards = r.readSocketAddOnCards(ctx, state.ID.ValueString(), &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
 		return
 	}
 
@@ -282,6 +289,7 @@ func (r *socketSiteResource) Update(ctx context.Context, req resource.UpdateRequ
 	}
 
 	// hydrate the state with API data
+	plan.SocketAddOnCards = state.SocketAddOnCards
 	hydratedState, siteExists := r.hydrateSocketSiteState(ctx, &cfg, plan, siteID, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return

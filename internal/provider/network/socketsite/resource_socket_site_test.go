@@ -195,6 +195,100 @@ func TestSocketSiteFetchSocketConfigurationError(t *testing.T) {
 	}
 }
 
+func TestSocketSiteReadSocketAddOnCards(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		cards []*cato_go_sdk.SiteSocketAddOnCardList_Site_SocketAddOnCardList_Items
+	}{
+		{name: "empty list"},
+		{
+			name: "one card",
+			cards: []*cato_go_sdk.SiteSocketAddOnCardList_Site_SocketAddOnCardList_Items{
+				{ExpansionSlotNumber: "SLOT_2", Type: "FOUR_1G_FIBER"},
+			},
+		},
+		{
+			name: "two cards",
+			cards: []*cato_go_sdk.SiteSocketAddOnCardList_Site_SocketAddOnCardList_Items{
+				{ExpansionSlotNumber: "SLOT_1", Type: "FOUR_10G_FIBER"},
+				{ExpansionSlotNumber: "SLOT_2", Type: "FOUR_1G_FIBER"},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx := t.Context()
+			mockClient := mocks.NewSocketSiteClient(t)
+			mockClient.EXPECT().SiteSocketAddOnCardList(mock.Anything, "account-123", cato_models.SiteSocketAddOnCardListInput{
+				Site: &cato_models.SiteRefInput{By: cato_models.ObjectRefByID, Input: "site-123"},
+			}).Return(&cato_go_sdk.SiteSocketAddOnCardList{
+				Site: cato_go_sdk.SiteSocketAddOnCardList_Site{
+					SocketAddOnCardList: &cato_go_sdk.SiteSocketAddOnCardList_Site_SocketAddOnCardList{Items: tt.cards},
+				},
+			}, nil).Once()
+			r := &socketSiteResource{
+				client:           &catoclient.Service{AccountId: "account-123"},
+				socketSiteClient: mockClient,
+			}
+			var diags diag.Diagnostics
+
+			got := r.readSocketAddOnCards(ctx, "site-123", &diags)
+
+			if diags.HasError() || got.IsNull() || got.IsUnknown() {
+				t.Fatalf("expected a known card list, got %v with diagnostics %v", got, diags)
+			}
+			var cards []socketAddOnCard
+			if diags := got.ElementsAs(ctx, &cards, false); diags.HasError() {
+				t.Fatalf("decode card list: %v", diags)
+			}
+			if len(cards) != len(tt.cards) {
+				t.Fatalf("got %d cards, want %d", len(cards), len(tt.cards))
+			}
+			for i, card := range cards {
+				if card.ExpansionSlotNumber.ValueString() != string(tt.cards[i].ExpansionSlotNumber) ||
+					card.Type.ValueString() != string(tt.cards[i].Type) {
+					t.Fatalf("card %d: got %v, want %v", i, card, tt.cards[i])
+				}
+			}
+		})
+	}
+}
+
+func TestSocketSiteReadSocketAddOnCardsError(t *testing.T) {
+	t.Parallel()
+
+	for _, tt := range []struct {
+		name     string
+		response *cato_go_sdk.SiteSocketAddOnCardList
+		err      error
+	}{
+		{name: "query error", err: errors.New("site not found")},
+		{name: "missing payload", response: &cato_go_sdk.SiteSocketAddOnCardList{}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			mockClient := mocks.NewSocketSiteClient(t)
+			mockClient.EXPECT().SiteSocketAddOnCardList(mock.Anything, "account-123", mock.Anything).
+				Return(tt.response, tt.err).Once()
+			r := &socketSiteResource{
+				client:           &catoclient.Service{AccountId: "account-123"},
+				socketSiteClient: mockClient,
+			}
+			var diags diag.Diagnostics
+
+			if got := r.readSocketAddOnCards(t.Context(), "site-123", &diags); !got.IsNull() || !diags.HasError() {
+				t.Fatalf("expected a null result and an error diagnostic, got %v with diagnostics %v", got, diags)
+			}
+		})
+	}
+}
+
 func TestSocketSiteUpdateCloudRouter(t *testing.T) {
 	t.Parallel()
 
