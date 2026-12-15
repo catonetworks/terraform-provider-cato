@@ -11,7 +11,7 @@ import (
 )
 
 var (
-	version string = "2.0.1"
+	version string = "2.1.0"
 )
 
 func main() {
