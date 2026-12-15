@@ -33,12 +33,17 @@ type idRefI interface {
 }
 
 func ParseIDName(ctx context.Context, ref idRefI, diags *diag.Diagnostics) types.Object {
+	return ParseIDNameFields(ctx, ref.GetID(), ref.GetName(), diags)
+}
+
+// ParseIDNameFields projects a reference with additional metadata onto the Terraform ID/name object.
+func ParseIDNameFields(ctx context.Context, id, name string, diags *diag.Diagnostics) types.Object {
 	r := struct {
 		ID   string `json:"id" tfsdk:"id"`
 		Name string `json:"name" tfsdk:"name"`
 	}{
-		ID:   ref.GetID(),
-		Name: ref.GetName(),
+		ID:   id,
+		Name: name,
 	}
 
 	// make IDNameRefModel Object
