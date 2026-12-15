@@ -1,9 +1,33 @@
 # Changelog
 
-## 2.0.2 (unreleased)
+## 2.1.0 (2026-12-15)
+
+### Deprecations
+- `custom_category` is deprecated in supported criteria on `cato_if_rule`, `cato_wf_rule`, `cato_tls_rule`, `cato_wnw_rule`, and `cato_application_control_rule`. Use `group` to reference the equivalent Advanced Group. Run `terraform plan` with refresh enabled to see suggested replacements where mappings exist. Existing `custom_category` configurations remain supported, with legacy behavior where a mapping or group support is unavailable. The earliest eligible provider removal is v3.0.0.
+
+### Features
+- Rotate the WebUI administrator password of a connected Socket with the `cato_socket_webui_update_password` action. The action reads passwords from environment variables at invocation time. It requires Terraform 1.14 or later and an account enabled for centralized Socket password management.
+- Manage domains, FQDNs, applications, application categories, custom applications, and services with `cato_group` and `cato_group_members` on accounts that support Advanced Group content. Use the literal domain or FQDN as the member `name`.
+- Match Advanced Groups in supported Internet Firewall, WAN Firewall, TLS Inspection, WAN Network, and Application Control rule criteria. The provider can also use available category-to-group mappings for existing `custom_category` configurations.
+
+### Enhancements
+- URL-synced `cato_fqdn_container` and `cato_ip_address_range_container` resources accept any combination of mailing lists, subscription groups, and webhooks. URL sync requires at least one notification destination.
 
 ### Bug fixes
-- `IDNamePlanModifier` (used by all id/name reference objects, incl. `cato_application_control_rule` activity/field references): when both `id` and `name` are present in the (effective) config, prefer `id` and derive `name` instead of hard-failing with "only one of 'name' or 'id' can be specified". A fully-hydrated reference legitimately reaches the modifier from a state-sourced value (e.g. surfaced via `lifecycle { ignore_changes }`) or a passthrough config; the previous hard error blocked those cases. Behavior for the normal id-only / name-only paths is unchanged (state reuse on an id/name match is preserved, so unrelated replace-forcing references such as `cato_wifi_ssid.site` are not disturbed).
+- The account-level policy controls `cato_internet_firewall_policy`, `cato_wan_firewall_policy`, `cato_tls_policy`, and `cato_socket_lan_policy` read enablement from the published policy. Toggling enablement keeps existing drafts unpublished.
+- `cato_bulk_if_move_rule` excludes child sub-policy rules and sections from main-policy reorder requests, avoiding API errors on accounts with Internet Firewall sub-policies.
+- `cato_if_rule` and `cato_tls_rule` clear removed source criteria on update.
+- References containing both `id` and `name` now resolve by ID. This avoids planning errors when reusing references returned by resources such as `cato_application_control_rule`.
+- `cato_private_app` preserves configured protocol and port groupings when Cato returns equivalent separate entries. Unpublished apps without a domain and apps with server-managed probing defaults avoid spurious updates.
+- `cato_socket_site` rejects invalid native-range interface selections before creating a site, cleans up failed provisioning, and clears stale state codes when the country changes and no state code is configured.
+- `cato_network_range` preserves an explicit `dhcp_microsegmentation = false` when Cato omits the setting.
+- Policy publication timestamps and `cato_anti_malware_file_hash_rule` expiration timestamps no longer show drift when Cato returns the same time in a different format.
+
+### Security
+- Updated the bundled Go runtime to 1.26.12 and updated networking dependencies to address GO-2026-7049, GO-2026-7051, and GO-2026-7052.
+
+### Notes
+- The Cato Terraform provider uses the updated public API schema while retaining compatibility with accounts where newer fields have yet to roll out. This avoids site lookup failures when the bandwidth fields are unavailable. This release uses Cato Go SDK v1.6.0.
 
 ## 2.0.1 (2026-11-26)
 
