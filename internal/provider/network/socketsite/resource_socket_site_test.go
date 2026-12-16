@@ -5,13 +5,16 @@ import (
 	"errors"
 	"testing"
 
+	clientv2 "github.com/Yamashou/gqlgenc/clientv2"
 	cato_go_sdk "github.com/catonetworks/cato-go-sdk"
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/mocks"
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/catoclient"
@@ -291,6 +294,141 @@ func TestSocketSiteReadSocketAddOnCardsError(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSocketSiteReadPersistsSocketAddOnCards(t *testing.T) {
+	t.Parallel()
+
+	firstCard := socketAddOnCard{ExpansionSlotNumber: types.StringValue("SLOT_1"), Type: types.StringValue("FOUR_10G_FIBER")}
+	secondCard := socketAddOnCard{ExpansionSlotNumber: types.StringValue("SLOT_2"), Type: types.StringValue("FOUR_1G_FIBER")}
+	tests := []struct {
+		name       string
+		priorCards []socketAddOnCard
+		apiCards   []*cato_go_sdk.SiteSocketAddOnCardList_Site_SocketAddOnCardList_Items
+		wantCards  []socketAddOnCard
+	}{
+		{
+			name:       "populates cards in slot order",
+			priorCards: []socketAddOnCard{},
+			apiCards: []*cato_go_sdk.SiteSocketAddOnCardList_Site_SocketAddOnCardList_Items{
+				{ExpansionSlotNumber: "SLOT_1", Type: "FOUR_10G_FIBER"},
+				{ExpansionSlotNumber: "SLOT_2", Type: "FOUR_1G_FIBER"},
+			},
+			wantCards: []socketAddOnCard{firstCard, secondCard},
+		},
+		{
+			name:       "clears previously recorded cards",
+			priorCards: []socketAddOnCard{firstCard},
+			wantCards:  []socketAddOnCard{},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx := t.Context()
+			r := &socketSiteResource{
+				client:    &catoclient.Service{AccountId: "account-123"},
+				apiClient: socketSiteReadClient{cards: tt.apiCards},
+			}
+			var schemaResponse resource.SchemaResponse
+			r.Schema(ctx, resource.SchemaRequest{}, &schemaResponse)
+			state := tfsdk.State{Schema: schemaResponse.Schema}
+			priorCards, diags := types.ListValueFrom(ctx, socketAddOnCardObjectType, tt.priorCards)
+			require.False(t, diags.HasError(), "%v", diags)
+			diags = state.Set(ctx, SocketSite{
+				ID:               types.StringValue("site-123"),
+				NativeRange:      types.ObjectNull(SiteNativeRangeResourceAttrTypes),
+				SiteLocation:     types.ObjectNull(tf.SiteLocationResourceAttrTypes),
+				Sockets:          types.SetNull(types.ObjectType{AttrTypes: SocketTypes}),
+				SocketAddOnCards: priorCards,
+			})
+			require.False(t, diags.HasError(), "%v", diags)
+
+			resp := resource.ReadResponse{State: state}
+			r.Read(ctx, resource.ReadRequest{State: state}, &resp)
+			require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
+
+			var refreshed SocketSite
+			diags = resp.State.Get(ctx, &refreshed)
+			require.False(t, diags.HasError(), "%v", diags)
+			require.False(t, refreshed.SocketAddOnCards.IsNull())
+			require.False(t, refreshed.SocketAddOnCards.IsUnknown())
+			var cards []socketAddOnCard
+			diags = refreshed.SocketAddOnCards.ElementsAs(ctx, &cards, false)
+			require.False(t, diags.HasError(), "%v", diags)
+			require.Len(t, cards, len(tt.wantCards))
+			for i, card := range cards {
+				require.Equal(t, tt.wantCards[i], card)
+			}
+		})
+	}
+}
+
+type socketSiteReadClient struct {
+	ResourceClient
+	cards []*cato_go_sdk.SiteSocketAddOnCardList_Site_SocketAddOnCardList_Items
+}
+
+func (socketSiteReadClient) SiteGeneralDetails(
+	context.Context, cato_models.SiteRefInput, string, ...clientv2.RequestInterceptor,
+) (*cato_go_sdk.SiteGeneralDetails, error) {
+	return &cato_go_sdk.SiteGeneralDetails{
+		Site: cato_go_sdk.SiteGeneralDetails_Site{
+			SiteGeneralDetails: &cato_go_sdk.SiteGeneralDetails_Site_SiteGeneralDetails{
+				Site:     cato_go_sdk.SiteGeneralDetails_Site_SiteGeneralDetails_Site{ID: "site-123", Name: "Branch"},
+				SiteType: cato_models.SiteTypeBranch,
+			},
+		},
+	}, nil
+}
+
+func (socketSiteReadClient) SiteSocketConfiguration(
+	context.Context, cato_models.SiteSocketConfigurationInput, string, ...clientv2.RequestInterceptor,
+) (*cato_go_sdk.SiteSocketConfiguration, error) {
+	return &cato_go_sdk.SiteSocketConfiguration{
+		Site: cato_go_sdk.SiteSocketConfiguration_Site{
+			SiteSocketConfiguration: socketConfigurationForTest(cato_models.SocketModelX1700, true),
+		},
+	}, nil
+}
+
+func (socketSiteReadClient) NetworkRangeList(
+	context.Context, string, cato_models.NetworkRangeListInput, ...clientv2.RequestInterceptor,
+) (*cato_go_sdk.NetworkRangeList, error) {
+	return &cato_go_sdk.NetworkRangeList{
+		Site: cato_go_sdk.NetworkRangeList_Site{
+			NetworkRangeList: &cato_go_sdk.NetworkRangeList_Site_NetworkRangeList{
+				Items: []*cato_go_sdk.NetworkRangeList_Site_NetworkRangeList_Items{
+					{RangeType: cato_models.SubnetTypeNative},
+				},
+			},
+		},
+	}, nil
+}
+
+func (socketSiteReadClient) EntityLookup(
+	context.Context, string, cato_models.EntityType, *int64, *int64, *cato_models.EntityInput,
+	*string, []string, []*cato_models.SortInput, []*cato_models.LookupFilterInput, []string, ...clientv2.RequestInterceptor,
+) (*cato_go_sdk.EntityLookup, error) {
+	return &cato_go_sdk.EntityLookup{
+		EntityLookup: cato_go_sdk.EntityLookup_EntityLookup{
+			Items: []*cato_go_sdk.EntityLookup_EntityLookup_Items{
+				{HelperFields: map[string]any{"isDefault": true}},
+			},
+		},
+	}, nil
+}
+
+func (c socketSiteReadClient) SiteSocketAddOnCardList(
+	context.Context, string, cato_models.SiteSocketAddOnCardListInput, ...clientv2.RequestInterceptor,
+) (*cato_go_sdk.SiteSocketAddOnCardList, error) {
+	return &cato_go_sdk.SiteSocketAddOnCardList{
+		Site: cato_go_sdk.SiteSocketAddOnCardList_Site{
+			SocketAddOnCardList: &cato_go_sdk.SiteSocketAddOnCardList_Site_SocketAddOnCardList{Items: c.cards},
+		},
+	}, nil
 }
 
 func TestSocketSiteUpdateCloudRouter(t *testing.T) {
