@@ -237,7 +237,11 @@ func TestSocketSiteReadSocketAddOnCards(t *testing.T) {
 			}
 			var diags diag.Diagnostics
 
-			got := r.readSocketAddOnCards(ctx, "site-123", &diags)
+			cardList := r.fetchSocketAddOnCards(ctx, "site-123", &diags)
+			if diags.HasError() || cardList == nil {
+				t.Fatalf("expected a card list response, got %v with diagnostics %v", cardList, diags)
+			}
+			got := parseSocketAddOnCards(ctx, cardList.GetItems(), &diags)
 
 			if diags.HasError() || got.IsNull() || got.IsUnknown() {
 				t.Fatalf("expected a known card list, got %v with diagnostics %v", got, diags)
@@ -282,8 +286,8 @@ func TestSocketSiteReadSocketAddOnCardsError(t *testing.T) {
 			}
 			var diags diag.Diagnostics
 
-			if got := r.readSocketAddOnCards(t.Context(), "site-123", &diags); !got.IsNull() || !diags.HasError() {
-				t.Fatalf("expected a null result and an error diagnostic, got %v with diagnostics %v", got, diags)
+			if got := r.fetchSocketAddOnCards(t.Context(), "site-123", &diags); got != nil || !diags.HasError() {
+				t.Fatalf("expected a nil response and an error diagnostic, got %v with diagnostics %v", got, diags)
 			}
 		})
 	}

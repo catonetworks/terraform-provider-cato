@@ -218,7 +218,12 @@ func (r *socketSiteResource) Read(ctx context.Context, req resource.ReadRequest,
 		return
 	}
 
-	hydratedState.SocketAddOnCards = r.readSocketAddOnCards(ctx, state.ID.ValueString(), &resp.Diagnostics)
+	cardList := r.fetchSocketAddOnCards(ctx, state.ID.ValueString(), &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	hydratedState.SocketAddOnCards = parseSocketAddOnCards(ctx, cardList.GetItems(), &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}

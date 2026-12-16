@@ -10,7 +10,6 @@ import (
 	cato_go_sdk "github.com/catonetworks/cato-go-sdk"
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
 	diag "github.com/hashicorp/terraform-plugin-framework/diag"
-	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/shared/dhcp"
 )
@@ -88,20 +87,25 @@ func (r *socketSiteResource) fetchSocketConfiguration(ctx context.Context, siteI
 	return socketConfiguration.GetSite().GetSiteSocketConfiguration()
 }
 
-func (r *socketSiteResource) readSocketAddOnCards(ctx context.Context, siteID string, diags *diag.Diagnostics) types.List {
+func (r *socketSiteResource) fetchSocketAddOnCards(ctx context.Context, siteID string,
+	diags *diag.Diagnostics,
+) *cato_go_sdk.SiteSocketAddOnCardList_Site_SocketAddOnCardList {
 	result, err := r.resourceAPI().SiteSocketAddOnCardList(ctx, r.client.AccountId, cato_models.SiteSocketAddOnCardListInput{
 		Site: &cato_models.SiteRefInput{By: cato_models.ObjectRefByID, Input: siteID},
 	})
+
 	if err != nil {
 		diags.AddError(fmt.Sprintf("failed to fetch socket add-on cards for site '%s'", siteID), err.Error())
-		return types.ListNull(socketAddOnCardObjectType)
+		return nil
 	}
+
 	payload := result.GetSite().GetSocketAddOnCardList()
 	if payload == nil {
 		diags.AddError(fmt.Sprintf("socket add-on cards for site '%s' were not returned", siteID), "")
-		return types.ListNull(socketAddOnCardObjectType)
+		return nil
 	}
-	return parseSocketAddOnCards(ctx, payload.Items, diags)
+
+	return payload
 }
 
 // ResourceClient contains only the SDK operations used by this resource.
