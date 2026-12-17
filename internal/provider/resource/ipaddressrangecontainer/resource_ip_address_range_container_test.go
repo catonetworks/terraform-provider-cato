@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -11,6 +12,7 @@ import (
 	"testing"
 
 	cato "github.com/catonetworks/cato-go-sdk"
+	m "github.com/catonetworks/cato-go-sdk/models"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -277,6 +279,85 @@ func TestURLValidation(t *testing.T) {
 	validateModel(context.Background(), p, &d)
 	require.True(t, d.HasError())
 }
+func TestURLPreservesAPIError(t *testing.T) {
+	t.Parallel()
+
+	const sourceURL = "https://example.com/container.csv?signature=test-signature&expires=1234"
+	const escapedSourceURL = `https://example.com/container.csv?signature=test-signature\u0026expires=1234`
+	const notificationError = "At least one notification method must be provided"
+	const otherURL = "https://example.com/help"
+
+	for _, tc := range []struct {
+		name    string
+		message string
+		want    string
+	}{
+		{"notification error", notificationError, notificationError},
+		{
+			"source URL echoed twice",
+			"Could not fetch " + sourceURL + "; retry " + sourceURL + " or see " + otherURL,
+			"Could not fetch [redacted-url]; retry [redacted-url] or see " + otherURL,
+		},
+		{
+			"JSON-escaped source URL",
+			`{"message":"Could not fetch ` + escapedSourceURL + `"} (requestBody: {"url":"` + escapedSourceURL + `"})`,
+			`{"message":"Could not fetch [redacted-url]"} (requestBody: {"url":"[redacted-url]"})`,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			p := urlModel()
+			sync := p.SyncData.Attributes()
+			sync["url"] = types.StringValue(sourceURL)
+			p.SyncData = types.ObjectValueMust(syncAttrTypes, sync)
+
+			t.Run("create", func(t *testing.T) {
+				api := mocks.NewIPAddressRangeContainerClient(t)
+				api.EXPECT().CreateURL(mock.Anything, "account-123", mock.Anything).Return(nil, errors.New(tc.message)).Once()
+				r := &containerResource{client: &catoclient.Service{AccountId: "account-123"}, apiClient: api}
+
+				var resp resource.CreateResponse
+				r.Create(t.Context(), resource.CreateRequest{Plan: planFor(t, p)}, &resp)
+				require.Len(t, resp.Diagnostics, 1)
+				require.True(t, resp.Diagnostics.HasError())
+				require.Equal(t, "Failed to create container", resp.Diagnostics[0].Summary())
+				require.Equal(t, tc.want, resp.Diagnostics[0].Detail())
+			})
+
+			t.Run("update", func(t *testing.T) {
+				const containerID = "container-1"
+				prior := urlModel()
+				prior.ID = types.StringValue(containerID)
+				prior.Size = types.Int64Value(0)
+				state := stateFor(t, prior)
+				planned := p
+				planned.ID = prior.ID
+
+				api := mocks.NewIPAddressRangeContainerClient(t)
+				api.EXPECT().Find(mock.Anything, "account-123", containerID).Return(&ContainerRecord{
+					ID:       containerID,
+					Name:     prior.Name.ValueString(),
+					SyncData: &cato.ContainerList_Container_List_Containers_SyncData{},
+				}, nil).Once()
+				api.EXPECT().UpdateURL(mock.Anything, "account-123", mock.MatchedBy(func(in m.UpdateIPAddressRangeContainerFromURLInput) bool {
+					return in.Ref != nil && in.Ref.By == m.ObjectRefByID && in.Ref.Input == containerID &&
+						in.SyncData != nil && in.SyncData.URL != nil && *in.SyncData.URL == sourceURL
+				})).Return(nil, errors.New(tc.message)).Once()
+				r := &containerResource{client: &catoclient.Service{AccountId: "account-123"}, apiClient: api}
+
+				resp := resource.UpdateResponse{State: state}
+				r.Update(t.Context(), resource.UpdateRequest{Plan: planFor(t, planned), State: state}, &resp)
+				require.Len(t, resp.Diagnostics, 1)
+				require.True(t, resp.Diagnostics.HasError())
+				require.Equal(t, "Failed to update container", resp.Diagnostics[0].Summary())
+				require.Equal(t, tc.want, resp.Diagnostics[0].Detail())
+				require.True(t, state.Raw.Equal(resp.State.Raw))
+			})
+		})
+	}
+}
+
 func TestFailureRecovery(t *testing.T) {
 	ctx := context.Background()
 	b := &backend{malformed: "invalid!"}

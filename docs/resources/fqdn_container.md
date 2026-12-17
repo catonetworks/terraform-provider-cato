@@ -27,6 +27,7 @@ resource "cato_fqdn_container" "example" {
   #   time_interval = 1
   #   time_unit     = "DAY"
   #   notifications = {
+  #     # Provide exactly one destination and use [] for unused sets.
   #     mailing_list       = []
   #     subscription_group = [{ name = "existing-subscription-group" }] # or { id = "existing-id" }
   #     webhook            = []
@@ -66,7 +67,7 @@ Required:
 
 Optional:
 
-- `notifications` (Attributes) Sync-status notification destinations. The Cato API requires at least one destination for a URL-synced container; set any combination of mailing_list/subscription_group/webhook (at least one must be non-empty). (see [below for nested schema](#nestedatt--sync_data--notifications))
+- `notifications` (Attributes) Sync-status notification destinations. In URL mode, provide exactly one item across mailing_list, subscription_group, and webhook. Use [] for unused sets. All notification sets must be empty outside URL mode. (see [below for nested schema](#nestedatt--sync_data--notifications))
 
 <a id="nestedatt--sync_data--notifications"></a>
 ### Nested Schema for `sync_data.notifications`

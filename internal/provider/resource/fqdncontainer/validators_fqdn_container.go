@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
@@ -47,6 +48,10 @@ func validateModel(ctx context.Context, p resourceModel, d *diag.Diagnostics) {
 			p.Values,
 			d)
 	case "URL":
+		containerhelpers.ValidateSyncDataNotifications(p.SyncData, path.Root("sync_data"), d)
+		if d.HasError() {
+			return
+		}
 		if !p.Values.IsNull() {
 			d.AddError("Invalid URL configuration", "URL conflicts with values.")
 		}

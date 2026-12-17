@@ -12,6 +12,7 @@ resource "cato_fqdn_container" "example" {
   #   time_interval = 1
   #   time_unit     = "DAY"
   #   notifications = {
+  #     # Provide exactly one destination and use [] for unused sets.
   #     mailing_list       = []
   #     subscription_group = [{ name = "existing-subscription-group" }] # or { id = "existing-id" }
   #     webhook            = []
