@@ -206,7 +206,8 @@ func (r *socketSiteResource) Read(ctx context.Context, req resource.ReadRequest,
 	}
 
 	// hydrate the state with API data
-	hydratedState, siteExists := r.hydrateSocketSiteState(ctx, nil, state, state.ID.ValueString(), &resp.Diagnostics)
+	siteID := state.ID.ValueString()
+	hydratedState, siteExists := r.hydrateSocketSiteState(ctx, nil, state, siteID, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -218,12 +219,12 @@ func (r *socketSiteResource) Read(ctx context.Context, req resource.ReadRequest,
 		return
 	}
 
-	cardList := r.fetchSocketAddOnCards(ctx, state.ID.ValueString(), &resp.Diagnostics)
-	if resp.Diagnostics.HasError() {
-		return
+	cardList, err := r.fetchSocketAddOnCards(ctx, siteID)
+	if err != nil {
+		resp.Diagnostics.AddWarning(fmt.Sprintf("Could not refresh socket add-on cards for site '%s'", siteID), err.Error())
+	} else {
+		hydratedState.SocketAddOnCards = parseSocketAddOnCards(ctx, cardList.GetItems(), &resp.Diagnostics)
 	}
-
-	hydratedState.SocketAddOnCards = parseSocketAddOnCards(ctx, cardList.GetItems(), &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}

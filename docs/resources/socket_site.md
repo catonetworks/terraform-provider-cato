@@ -174,8 +174,8 @@ Optional:
 
 Read-Only:
 
-- `expansion_slot_number` (String) Expansion slot occupied by the card.
-- `type` (String) Type of socket add-on card.
+- `expansion_slot_number` (String) Expansion slot occupied by the card. Possible values are SLOT_1 and SLOT_2.
+- `type` (String) Type of socket add-on card. Possible values are FOUR_10G_FIBER, FOUR_1G_COPPER, TWO_10G_FIBER, and TWO_1G_FIBER.
 
 
 <a id="nestedatt--sockets"></a>

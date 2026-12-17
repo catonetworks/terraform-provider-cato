@@ -12,7 +12,10 @@ import (
 
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 
 	"github.com/catonetworks/terraform-provider-cato/internal/accmock"
 	"github.com/catonetworks/terraform-provider-cato/internal/acctests/acc"
@@ -132,6 +135,13 @@ func TestAccSocketSite_ConnType(t *testing.T) {
 		iface := cfg.defaultIface[i]
 		step := resource.TestStep{
 			Config: cfg.getTfConfigConnTypes(i),
+			ConfigStateChecks: []statecheck.StateCheck{
+				statecheck.ExpectKnownValue(
+					res,
+					tfjsonpath.New("socket_add_on_cards"),
+					knownvalue.ListSizeExact(0),
+				),
+			},
 			Check: resource.ComposeAggregateTestCheckFunc(
 				acc.PrintAttributes(res),
 				resource.TestCheckResourceAttr(res, "%", "10"),

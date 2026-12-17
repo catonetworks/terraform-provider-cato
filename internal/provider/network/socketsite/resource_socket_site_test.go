@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
 
 	clientv2 "github.com/Yamashou/gqlgenc/clientv2"
 	cato_go_sdk "github.com/catonetworks/cato-go-sdk"
@@ -209,14 +210,14 @@ func TestSocketSiteReadSocketAddOnCards(t *testing.T) {
 		{
 			name: "one card",
 			cards: []*cato_go_sdk.SiteSocketAddOnCardList_Site_SocketAddOnCardList_Items{
-				{ExpansionSlotNumber: "SLOT_2", Type: "FOUR_1G_FIBER"},
+				{ExpansionSlotNumber: "SLOT_2", Type: "TWO_1G_FIBER"},
 			},
 		},
 		{
 			name: "two cards",
 			cards: []*cato_go_sdk.SiteSocketAddOnCardList_Site_SocketAddOnCardList_Items{
 				{ExpansionSlotNumber: "SLOT_1", Type: "FOUR_10G_FIBER"},
-				{ExpansionSlotNumber: "SLOT_2", Type: "FOUR_1G_FIBER"},
+				{ExpansionSlotNumber: "SLOT_2", Type: "TWO_1G_FIBER"},
 			},
 		},
 	}
@@ -240,10 +241,9 @@ func TestSocketSiteReadSocketAddOnCards(t *testing.T) {
 			}
 			var diags diag.Diagnostics
 
-			cardList := r.fetchSocketAddOnCards(ctx, "site-123", &diags)
-			if diags.HasError() || cardList == nil {
-				t.Fatalf("expected a card list response, got %v with diagnostics %v", cardList, diags)
-			}
+			cardList, err := r.fetchSocketAddOnCards(ctx, "site-123")
+			require.NoError(t, err)
+			require.NotNil(t, cardList)
 			got := parseSocketAddOnCards(ctx, cardList.GetItems(), &diags)
 
 			if diags.HasError() || got.IsNull() || got.IsUnknown() {
@@ -270,12 +270,17 @@ func TestSocketSiteReadSocketAddOnCardsError(t *testing.T) {
 	t.Parallel()
 
 	for _, tt := range []struct {
-		name     string
-		response *cato_go_sdk.SiteSocketAddOnCardList
-		err      error
+		name        string
+		response    *cato_go_sdk.SiteSocketAddOnCardList
+		err         error
+		wantMessage string
 	}{
-		{name: "query error", err: errors.New("site not found")},
-		{name: "missing payload", response: &cato_go_sdk.SiteSocketAddOnCardList{}},
+		{name: "query error", err: errors.New("access denied"), wantMessage: "access denied"},
+		{
+			name:        "missing payload",
+			response:    &cato_go_sdk.SiteSocketAddOnCardList{},
+			wantMessage: "the API returned no socketAddOnCardList payload",
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
@@ -287,11 +292,10 @@ func TestSocketSiteReadSocketAddOnCardsError(t *testing.T) {
 				client:           &catoclient.Service{AccountId: "account-123"},
 				socketSiteClient: mockClient,
 			}
-			var diags diag.Diagnostics
 
-			if got := r.fetchSocketAddOnCards(t.Context(), "site-123", &diags); got != nil || !diags.HasError() {
-				t.Fatalf("expected a nil response and an error diagnostic, got %v with diagnostics %v", got, diags)
-			}
+			got, err := r.fetchSocketAddOnCards(t.Context(), "site-123")
+			require.Nil(t, got)
+			require.EqualError(t, err, tt.wantMessage)
 		})
 	}
 }
@@ -300,7 +304,7 @@ func TestSocketSiteReadPersistsSocketAddOnCards(t *testing.T) {
 	t.Parallel()
 
 	firstCard := socketAddOnCard{ExpansionSlotNumber: types.StringValue("SLOT_1"), Type: types.StringValue("FOUR_10G_FIBER")}
-	secondCard := socketAddOnCard{ExpansionSlotNumber: types.StringValue("SLOT_2"), Type: types.StringValue("FOUR_1G_FIBER")}
+	secondCard := socketAddOnCard{ExpansionSlotNumber: types.StringValue("SLOT_2"), Type: types.StringValue("TWO_1G_FIBER")}
 	tests := []struct {
 		name       string
 		priorCards []socketAddOnCard
@@ -312,7 +316,7 @@ func TestSocketSiteReadPersistsSocketAddOnCards(t *testing.T) {
 			priorCards: []socketAddOnCard{},
 			apiCards: []*cato_go_sdk.SiteSocketAddOnCardList_Site_SocketAddOnCardList_Items{
 				{ExpansionSlotNumber: "SLOT_1", Type: "FOUR_10G_FIBER"},
-				{ExpansionSlotNumber: "SLOT_2", Type: "FOUR_1G_FIBER"},
+				{ExpansionSlotNumber: "SLOT_2", Type: "TWO_1G_FIBER"},
 			},
 			wantCards: []socketAddOnCard{firstCard, secondCard},
 		},
@@ -329,22 +333,16 @@ func TestSocketSiteReadPersistsSocketAddOnCards(t *testing.T) {
 
 			ctx := t.Context()
 			r := &socketSiteResource{
-				client:    &catoclient.Service{AccountId: "account-123"},
-				apiClient: socketSiteReadClient{cards: tt.apiCards},
+				client: &catoclient.Service{AccountId: "account-123"},
+				apiClient: &socketSiteTestClient{
+					cardList: &cato_go_sdk.SiteSocketAddOnCardList_Site_SocketAddOnCardList{Items: tt.apiCards},
+				},
 			}
-			var schemaResponse resource.SchemaResponse
-			r.Schema(ctx, resource.SchemaRequest{}, &schemaResponse)
-			state := tfsdk.State{Schema: schemaResponse.Schema}
 			priorCards, diags := types.ListValueFrom(ctx, socketAddOnCardObjectType, tt.priorCards)
 			require.False(t, diags.HasError(), "%v", diags)
-			diags = state.Set(ctx, SocketSite{
-				ID:               types.StringValue("site-123"),
-				NativeRange:      types.ObjectNull(SiteNativeRangeResourceAttrTypes),
-				SiteLocation:     types.ObjectNull(tf.SiteLocationResourceAttrTypes),
-				Sockets:          types.SetNull(types.ObjectType{AttrTypes: SocketTypes}),
-				SocketAddOnCards: priorCards,
-			})
-			require.False(t, diags.HasError(), "%v", diags)
+			model := socketSiteModelForTest(t)
+			model.SocketAddOnCards = priorCards
+			state := socketSiteStateForTest(t, r, model)
 
 			resp := resource.ReadResponse{State: state}
 			r.Read(ctx, resource.ReadRequest{State: state}, &resp)
@@ -366,25 +364,230 @@ func TestSocketSiteReadPersistsSocketAddOnCards(t *testing.T) {
 	}
 }
 
-type socketSiteReadClient struct {
-	ResourceClient
-	cards []*cato_go_sdk.SiteSocketAddOnCardList_Site_SocketAddOnCardList_Items
+func TestSocketSiteReadRefreshesSiteWhenCardLookupFails(t *testing.T) {
+	t.Parallel()
+
+	priorCards := socketAddOnCardsForTest(t)
+	tests := []struct {
+		name          string
+		cardLookupErr error
+		priorCards    types.List
+		warningDetail string
+	}{
+		{
+			name:          "query error keeps prior cards",
+			cardLookupErr: errors.New("access denied"),
+			priorCards:    priorCards,
+			warningDetail: "access denied",
+		},
+		{
+			name:          "missing payload keeps prior cards",
+			priorCards:    priorCards,
+			warningDetail: "the API returned no socketAddOnCardList payload",
+		},
+		{
+			name:          "missing payload keeps null when no cards were recorded",
+			priorCards:    types.ListNull(socketAddOnCardObjectType),
+			warningDetail: "the API returned no socketAddOnCardList payload",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx := t.Context()
+			client := &socketSiteTestClient{
+				cardLookupErr: tt.cardLookupErr,
+				description:   new("Updated description"),
+			}
+			r := &socketSiteResource{client: &catoclient.Service{AccountId: "account-123"}, apiClient: client}
+			model := socketSiteModelForTest(t)
+			model.SocketAddOnCards = tt.priorCards
+			state := socketSiteStateForTest(t, r, model)
+
+			resp := resource.ReadResponse{State: state}
+			r.Read(ctx, resource.ReadRequest{State: state}, &resp)
+
+			require.Equal(t, diag.Diagnostics{
+				diag.NewWarningDiagnostic("Could not refresh socket add-on cards for site 'site-123'", tt.warningDetail),
+			}, resp.Diagnostics)
+			require.Equal(t, 1, client.cardLookups)
+			var refreshed SocketSite
+			diags := resp.State.Get(ctx, &refreshed)
+			require.False(t, diags.HasError(), "%v", diags)
+			require.Equal(t, "Updated description", refreshed.Description.ValueString())
+			require.Equal(t, tt.priorCards, refreshed.SocketAddOnCards)
+		})
+	}
 }
 
-func (socketSiteReadClient) SiteGeneralDetails(
+func TestSocketSiteReadSkipsCardLookupWhenSiteIsMissing(t *testing.T) {
+	t.Parallel()
+
+	client := &socketSiteTestClient{siteLookupErr: errors.New("Site site-123 not found")}
+	r := &socketSiteResource{client: &catoclient.Service{AccountId: "account-123"}, apiClient: client}
+	model := socketSiteModelForTest(t)
+	model.SocketAddOnCards = socketAddOnCardsForTest(t)
+	state := socketSiteStateForTest(t, r, model)
+
+	resp := resource.ReadResponse{State: state}
+	r.Read(t.Context(), resource.ReadRequest{State: state}, &resp)
+
+	require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
+	require.True(t, resp.State.Raw.IsNull(), "deleted site remained in state")
+	require.Zero(t, client.cardLookups)
+}
+
+func TestSocketSiteCreateInitializesEmptyCardList(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name          string
+		siteLookupErr error
+	}{
+		{name: "site is visible"},
+		{name: "site is not visible yet", siteLookupErr: errors.New("Site site-123 not found")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			synctest.Test(t, func(t *testing.T) {
+				ctx := t.Context()
+				client := &socketSiteTestClient{siteLookupErr: tt.siteLookupErr}
+				r := &socketSiteResource{client: &catoclient.Service{AccountId: "account-123"}, apiClient: client}
+				model := socketSiteModelForTest(t)
+				model.ID = types.StringNull()
+				config := socketSiteStateForTest(t, r, model)
+				model.ID = types.StringUnknown()
+				model.SocketAddOnCards = types.ListUnknown(socketAddOnCardObjectType)
+				plan := tfsdk.Plan{Schema: config.Schema}
+				diags := plan.Set(ctx, model)
+				require.False(t, diags.HasError(), "%v", diags)
+
+				resp := resource.CreateResponse{State: tfsdk.State{Schema: config.Schema}}
+				r.Create(ctx, resource.CreateRequest{
+					Config: tfsdk.Config{Schema: config.Schema, Raw: config.Raw},
+					Plan:   plan,
+				}, &resp)
+
+				require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
+				var created SocketSite
+				diags = resp.State.Get(ctx, &created)
+				require.False(t, diags.HasError(), "%v", diags)
+				require.Equal(t, "site-123", created.ID.ValueString())
+				require.Equal(t, types.ListValueMust(socketAddOnCardObjectType, nil), created.SocketAddOnCards)
+				require.Zero(t, client.cardLookups)
+			})
+		})
+	}
+}
+
+func TestSocketSiteUpdatePreservesPriorCards(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	client := &socketSiteTestClient{}
+	r := &socketSiteResource{client: &catoclient.Service{AccountId: "account-123"}, apiClient: client}
+	model := socketSiteModelForTest(t)
+	priorCards := socketAddOnCardsForTest(t)
+	model.SocketAddOnCards = priorCards
+	state := socketSiteStateForTest(t, r, model)
+
+	model.Description = types.StringValue("Updated description")
+	model.SocketAddOnCards = types.ListNull(socketAddOnCardObjectType)
+	config := socketSiteStateForTest(t, r, model)
+	model.SocketAddOnCards = types.ListUnknown(socketAddOnCardObjectType)
+	plan := tfsdk.Plan{Schema: state.Schema}
+	diags := plan.Set(ctx, model)
+	require.False(t, diags.HasError(), "%v", diags)
+
+	resp := resource.UpdateResponse{State: state}
+	r.Update(ctx, resource.UpdateRequest{
+		Config: tfsdk.Config{Schema: config.Schema, Raw: config.Raw},
+		Plan:   plan,
+		State:  state,
+	}, &resp)
+
+	require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
+	var updated SocketSite
+	diags = resp.State.Get(ctx, &updated)
+	require.False(t, diags.HasError(), "%v", diags)
+	require.Equal(t, model.Description, updated.Description)
+	require.Equal(t, priorCards, updated.SocketAddOnCards)
+	require.Zero(t, client.cardLookups)
+}
+
+func socketSiteModelForTest(t *testing.T) SocketSite {
+	t.Helper()
+
+	nativeRange, diags := types.ObjectValueFrom(t.Context(), SiteNativeRangeResourceAttrTypes, NativeRange{
+		NativeNetworkRange:   types.StringValue("192.0.2.0/24"),
+		NativeNetworkRangeID: types.StringValue("range-123"),
+		LocalIP:              types.StringValue("192.0.2.1"),
+		DhcpSettings:         types.ObjectNull(dhcp.SettingsAttrTypes),
+	})
+	require.False(t, diags.HasError(), "%v", diags)
+	return SocketSite{
+		ID:               types.StringValue("site-123"),
+		Name:             types.StringValue("Branch"),
+		ConnectionType:   types.StringValue(socketConnectionTypeX1700),
+		SiteType:         types.StringValue(string(cato_models.SiteTypeBranch)),
+		NativeRange:      nativeRange,
+		SiteLocation:     types.ObjectNull(tf.SiteLocationResourceAttrTypes),
+		Sockets:          types.SetNull(types.ObjectType{AttrTypes: SocketTypes}),
+		SocketAddOnCards: types.ListNull(socketAddOnCardObjectType),
+	}
+}
+
+func socketSiteStateForTest(t *testing.T, r *socketSiteResource, model SocketSite) tfsdk.State {
+	t.Helper()
+
+	var schemaResponse resource.SchemaResponse
+	r.Schema(t.Context(), resource.SchemaRequest{}, &schemaResponse)
+	state := tfsdk.State{Schema: schemaResponse.Schema}
+	diags := state.Set(t.Context(), model)
+	require.False(t, diags.HasError(), "%v", diags)
+	return state
+}
+
+func socketAddOnCardsForTest(t *testing.T) types.List {
+	t.Helper()
+
+	cards, diags := types.ListValueFrom(t.Context(), socketAddOnCardObjectType, []socketAddOnCard{
+		{ExpansionSlotNumber: types.StringValue("SLOT_1"), Type: types.StringValue("FOUR_10G_FIBER")},
+	})
+	require.False(t, diags.HasError(), "%v", diags)
+	return cards
+}
+
+type socketSiteTestClient struct {
+	ResourceClient
+	cardList      *cato_go_sdk.SiteSocketAddOnCardList_Site_SocketAddOnCardList
+	cardLookupErr error
+	siteLookupErr error
+	cardLookups   int
+	description   *string
+}
+
+func (c *socketSiteTestClient) SiteGeneralDetails(
 	context.Context, cato_models.SiteRefInput, string, ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.SiteGeneralDetails, error) {
+	if c.siteLookupErr != nil {
+		return nil, c.siteLookupErr
+	}
 	return &cato_go_sdk.SiteGeneralDetails{
 		Site: cato_go_sdk.SiteGeneralDetails_Site{
 			SiteGeneralDetails: &cato_go_sdk.SiteGeneralDetails_Site_SiteGeneralDetails{
-				Site:     cato_go_sdk.SiteGeneralDetails_Site_SiteGeneralDetails_Site{ID: "site-123", Name: "Branch"},
-				SiteType: cato_models.SiteTypeBranch,
+				Description: c.description,
+				Site:        cato_go_sdk.SiteGeneralDetails_Site_SiteGeneralDetails_Site{ID: "site-123", Name: "Branch"},
+				SiteType:    cato_models.SiteTypeBranch,
 			},
 		},
 	}, nil
 }
 
-func (socketSiteReadClient) SiteSocketConfiguration(
+func (*socketSiteTestClient) SiteSocketConfiguration(
 	context.Context, cato_models.SiteSocketConfigurationInput, string, ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.SiteSocketConfiguration, error) {
 	return &cato_go_sdk.SiteSocketConfiguration{
@@ -394,21 +597,21 @@ func (socketSiteReadClient) SiteSocketConfiguration(
 	}, nil
 }
 
-func (socketSiteReadClient) NetworkRangeList(
+func (*socketSiteTestClient) NetworkRangeList(
 	context.Context, string, cato_models.NetworkRangeListInput, ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.NetworkRangeList, error) {
 	return &cato_go_sdk.NetworkRangeList{
 		Site: cato_go_sdk.NetworkRangeList_Site{
 			NetworkRangeList: &cato_go_sdk.NetworkRangeList_Site_NetworkRangeList{
 				Items: []*cato_go_sdk.NetworkRangeList_Site_NetworkRangeList_Items{
-					{RangeType: cato_models.SubnetTypeNative},
+					{RangeType: cato_models.SubnetTypeNative, NetworkRangeID: "range-123", Subnet: "192.0.2.0/24"},
 				},
 			},
 		},
 	}, nil
 }
 
-func (socketSiteReadClient) EntityLookup(
+func (*socketSiteTestClient) EntityLookup(
 	context.Context, string, cato_models.EntityType, *int64, *int64, *cato_models.EntityInput,
 	*string, []string, []*cato_models.SortInput, []*cato_models.LookupFilterInput, []string, ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.EntityLookup, error) {
@@ -421,14 +624,48 @@ func (socketSiteReadClient) EntityLookup(
 	}, nil
 }
 
-func (c socketSiteReadClient) SiteSocketAddOnCardList(
+func (c *socketSiteTestClient) SiteSocketAddOnCardList(
 	context.Context, string, cato_models.SiteSocketAddOnCardListInput, ...clientv2.RequestInterceptor,
 ) (*cato_go_sdk.SiteSocketAddOnCardList, error) {
+	c.cardLookups++
+	if c.cardLookupErr != nil {
+		return nil, c.cardLookupErr
+	}
 	return &cato_go_sdk.SiteSocketAddOnCardList{
 		Site: cato_go_sdk.SiteSocketAddOnCardList_Site{
-			SocketAddOnCardList: &cato_go_sdk.SiteSocketAddOnCardList_Site_SocketAddOnCardList{Items: c.cards},
+			SocketAddOnCardList: c.cardList,
 		},
 	}, nil
+}
+
+func (*socketSiteTestClient) SiteAddSocketSite(
+	context.Context, cato_models.AddSocketSiteInput, string, ...clientv2.RequestInterceptor,
+) (*cato_go_sdk.SiteAddSocketSite, error) {
+	return &cato_go_sdk.SiteAddSocketSite{
+		Site: cato_go_sdk.SiteAddSocketSite_Site{
+			AddSocketSite: &cato_go_sdk.SiteAddSocketSite_Site_AddSocketSite{SiteID: "site-123"},
+		},
+	}, nil
+}
+
+func (c *socketSiteTestClient) SiteUpdateSiteGeneralDetails(
+	_ context.Context, _ string, input cato_models.UpdateSiteGeneralDetailsInput, _ string, _ ...clientv2.RequestInterceptor,
+) (*cato_go_sdk.SiteUpdateSiteGeneralDetails, error) {
+	c.description = input.Description
+	return &cato_go_sdk.SiteUpdateSiteGeneralDetails{}, nil
+}
+
+func (*socketSiteTestClient) SiteUpdateNetworkRange(
+	context.Context, string, cato_models.UpdateNetworkRangeInput, string, ...clientv2.RequestInterceptor,
+) (*cato_go_sdk.SiteUpdateNetworkRange, error) {
+	return &cato_go_sdk.SiteUpdateNetworkRange{}, nil
+}
+
+func (*socketSiteTestClient) SiteUpdateSocketInterface(
+	context.Context, string, cato_models.SocketInterfaceIDEnum, cato_models.UpdateSocketInterfaceInput,
+	string, ...clientv2.RequestInterceptor,
+) (*cato_go_sdk.SiteUpdateSocketInterface, error) {
+	return &cato_go_sdk.SiteUpdateSocketInterface{}, nil
 }
 
 func TestSocketSiteUpdateCloudRouter(t *testing.T) {

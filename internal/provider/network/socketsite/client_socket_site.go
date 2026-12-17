@@ -2,6 +2,7 @@ package socketsite
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -87,25 +88,23 @@ func (r *socketSiteResource) fetchSocketConfiguration(ctx context.Context, siteI
 	return socketConfiguration.GetSite().GetSiteSocketConfiguration()
 }
 
-func (r *socketSiteResource) fetchSocketAddOnCards(ctx context.Context, siteID string,
-	diags *diag.Diagnostics,
-) *cato_go_sdk.SiteSocketAddOnCardList_Site_SocketAddOnCardList {
+func (r *socketSiteResource) fetchSocketAddOnCards(
+	ctx context.Context, siteID string,
+) (*cato_go_sdk.SiteSocketAddOnCardList_Site_SocketAddOnCardList, error) {
 	result, err := r.resourceAPI().SiteSocketAddOnCardList(ctx, r.client.AccountId, cato_models.SiteSocketAddOnCardListInput{
 		Site: &cato_models.SiteRefInput{By: cato_models.ObjectRefByID, Input: siteID},
 	})
 
 	if err != nil {
-		diags.AddError(fmt.Sprintf("failed to fetch socket add-on cards for site '%s'", siteID), err.Error())
-		return nil
+		return nil, err
 	}
 
 	payload := result.GetSite().GetSocketAddOnCardList()
 	if payload == nil {
-		diags.AddError(fmt.Sprintf("socket add-on cards for site '%s' were not returned", siteID), "")
-		return nil
+		return nil, errors.New("the API returned no socketAddOnCardList payload")
 	}
 
-	return payload
+	return payload, nil
 }
 
 // ResourceClient contains only the SDK operations used by this resource.

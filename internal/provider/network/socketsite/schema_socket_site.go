@@ -7,6 +7,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
@@ -60,17 +61,19 @@ func (r *socketSiteResource) Schema(_ context.Context, _ resource.SchemaRequest,
 			"site_location": r.schemaSiteLocation(),
 			"sockets":       r.schemaSockets(),
 			"socket_add_on_cards": schema.ListNestedAttribute{
-				Description: "Configured socket add-on cards in expansion-slot order. Empty when no cards are configured.",
-				Computed:    true,
+				Description:   "Configured socket add-on cards in expansion-slot order. Empty when no cards are configured.",
+				Computed:      true,
+				PlanModifiers: []planmodifier.List{listplanmodifier.UseStateForUnknown()},
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
 						"expansion_slot_number": schema.StringAttribute{
-							Description: "Expansion slot occupied by the card.",
+							Description: "Expansion slot occupied by the card. Possible values are SLOT_1 and SLOT_2.",
 							Computed:    true,
 						},
 						"type": schema.StringAttribute{
-							Description: "Type of socket add-on card.",
-							Computed:    true,
+							Description: "Type of socket add-on card. Possible values are FOUR_10G_FIBER, FOUR_1G_COPPER, " +
+								"TWO_10G_FIBER, and TWO_1G_FIBER.",
+							Computed: true,
 						},
 					},
 				},
