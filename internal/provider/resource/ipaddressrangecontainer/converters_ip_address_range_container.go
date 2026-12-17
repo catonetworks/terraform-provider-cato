@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"sort"
-	"strings"
 
 	m "github.com/catonetworks/cato-go-sdk/models"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -140,21 +139,8 @@ func ensureIdentity(item *ContainerRecord,
 	return nil
 }
 
-func safeError(p resourceModel,
-	err error) string {
-	// Preserve the API error text (e.g. a missing-notification error) but redact the
-	// configured source URL, which may carry credentials or query parameters.
-	msg := err.Error()
-	if !p.SyncData.IsNull() &&
-		!p.SyncData.IsUnknown() {
-		if u, ok := p.SyncData.Attributes()["url"].(types.String); ok &&
-			!u.IsNull() &&
-			!u.IsUnknown() &&
-			u.ValueString() != "" {
-			msg = strings.ReplaceAll(msg, u.ValueString(), "[redacted-url]")
-		}
-	}
-	return msg
+func safeError(p resourceModel, err error) string {
+	return containerhelpers.RedactSourceURL(err.Error(), p.SyncData)
 }
 
 func memberValue(s string) types.Object {

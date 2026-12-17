@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"io"
 	"math"
 	"net/url"
@@ -22,7 +23,7 @@ import (
 // ReferenceType is the common id/name reference element for sync notifications.
 var ReferenceType = types.ObjectType{AttrTypes: idname.RefAttrTypes}
 
-// NotificationAttributeTypes describes the three mutually exclusive destinations.
+// NotificationAttributeTypes describes the three notification destination types.
 var NotificationAttributeTypes = map[string]attr.Type{"mailing_list": types.SetType{ElemType: ReferenceType},
 	"subscription_group": types.SetType{ElemType: ReferenceType},
 	"webhook":            types.SetType{ElemType: ReferenceType}}
@@ -35,6 +36,26 @@ var SyncAttributeTypes = map[string]attr.Type{"notifications": types.ObjectType{
 
 // KnownString retains common container synchronization semantics.
 func KnownString(s types.String) bool { return !s.IsNull() && !s.IsUnknown() }
+
+// RedactSourceURL removes the configured source URL from an API error message.
+func RedactSourceURL(message string, syncData types.Object) string {
+	if syncData.IsNull() || syncData.IsUnknown() {
+		return message
+	}
+	source, ok := syncData.Attributes()["url"].(types.String)
+	if !ok || !KnownString(source) || source.ValueString() == "" {
+		return message
+	}
+
+	sourceURL := source.ValueString()
+	// The SDK includes JSON-encoded errors and request bodies. Marshal the URL
+	// and strip the surrounding quotes so it also matches within JSON strings.
+	encodedURL, _ := json.Marshal(sourceURL)
+	return strings.NewReplacer(
+		sourceURL, "[redacted-url]",
+		string(encodedURL[1:len(encodedURL)-1]), "[redacted-url]",
+	).Replace(message)
+}
 
 // ValidURL retains common container synchronization semantics.
 func ValidURL(s string) bool {

@@ -67,7 +67,8 @@ func (r *containerResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 					"STIX")}},
 
 			"sync_data": schema.SingleNestedAttribute{Description: "Required only in URL mode. Synchronization and notification settings.",
-				Optional: true,
+				Optional:   true,
+				Validators: []validator.Object{containerhelpers.SyncDataNotificationsValidator{}},
 				Attributes: map[string]schema.Attribute{
 					"time_interval": schema.Int64Attribute{Description: "Positive synchronization interval", Required: true},
 					"time_unit": schema.StringAttribute{Description: "HOUR or DAY",
@@ -77,8 +78,8 @@ func (r *containerResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 
 					"url": schema.StringAttribute{Description: "HTTPS source URL without user credentials or fragments.", Required: true},
 					"notifications": schema.SingleNestedAttribute{Description: "Sync-status notification destinations. " +
-						"The Cato API requires at least one destination for a URL-synced container; set any combination of " +
-						"mailing_list/subscription_group/webhook (at least one must be non-empty).",
+						"In URL mode, provide exactly one item across mailing_list, subscription_group, and webhook. " +
+						"Use [] for unused sets. All notification sets must be empty outside URL mode.",
 						Optional:      true,
 						Computed:      true,
 						PlanModifiers: []planmodifier.Object{objectplanmodifier.UseStateForUnknown()},

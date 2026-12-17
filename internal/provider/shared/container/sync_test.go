@@ -7,6 +7,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/stretchr/testify/require"
 
@@ -102,4 +103,49 @@ func TestNormalizeComputedReferences(t *testing.T) {
 	d = nil
 	ParseSync(context.Background(), nil, &d)
 	require.True(t, d.HasError())
+}
+
+func TestValidateSyncDataNotificationsRejectsUnexpectedShape(t *testing.T) {
+	t.Parallel()
+
+	syncPath := path.Root("sync_data")
+	emptySet := types.SetValueMust(ReferenceType, nil)
+	for _, tc := range []struct {
+		name     string
+		syncData types.Object
+	}{
+		{
+			"missing notifications",
+			types.ObjectValueMust(map[string]attr.Type{"url": types.StringType},
+				map[string]attr.Value{"url": types.StringValue("https://example.com/list.csv")}),
+		},
+		{
+			"notifications is not an object",
+			types.ObjectValueMust(map[string]attr.Type{"notifications": types.StringType},
+				map[string]attr.Value{"notifications": types.StringValue("webhook")}),
+		},
+		{
+			"destination is not a set",
+			types.ObjectValueMust(
+				map[string]attr.Type{"notifications": types.ObjectType{AttrTypes: map[string]attr.Type{
+					"mailing_list": types.SetType{ElemType: ReferenceType},
+					"webhook":      types.StringType,
+				}}},
+				map[string]attr.Value{"notifications": types.ObjectValueMust(
+					map[string]attr.Type{"mailing_list": types.SetType{ElemType: ReferenceType}, "webhook": types.StringType},
+					map[string]attr.Value{"mailing_list": emptySet, "webhook": types.StringValue("w1")},
+				)},
+			),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			var d diag.Diagnostics
+			require.NotPanics(t, func() { ValidateSyncDataNotifications(tc.syncData, syncPath, &d) })
+			require.Len(t, d, 1)
+			require.True(t, d.HasError())
+			require.Equal(t, syncPath.AtName("notifications"), d[0].(diag.DiagnosticWithPath).Path())
+		})
+	}
 }
