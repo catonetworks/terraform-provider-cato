@@ -71,7 +71,10 @@ func (r *socketSiteResource) schemaNativeRange() schema.SingleNestedAttribute { 
 		Attributes: map[string]schema.Attribute{
 			"interface_index": schema.StringAttribute{
 				Description: "LAN native range interface index, default is LAN1 for SOCKET_X1500 models, " +
-					"INT_5 for SOCKET_X1600 and SOCKET_X1600_LTE, and INT_3 for SOCKET_X1700 models",
+					"INT_5 for SOCKET_X1600 and SOCKET_X1600_LTE, and INT_3 for SOCKET_X1700 models. " +
+					"Valid values are LAN1-LAN2 for SOCKET_X1500, INT_2-INT_8 for SOCKET_X1600 and SOCKET_X1600_LTE, " +
+					"and INT_2-INT_12 for SOCKET_X1700 (INT_9-INT_12 are add-on card ports). " +
+					"A non-default value is not supported for vSocket connection types",
 				Optional:      true,
 				Computed:      true,
 				Validators:    []validator.String{validators.SocketInterfaceIndexValidator{}},

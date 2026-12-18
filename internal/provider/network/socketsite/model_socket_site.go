@@ -1,6 +1,8 @@
 package socketsite
 
 import (
+	"slices"
+
 	cato_models "github.com/catonetworks/cato-go-sdk/models"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -94,21 +96,48 @@ var InterfaceByConnType = map[cato_models.SiteConnectionTypeEnum]cato_models.Soc
 }
 
 // NativeRangeInterfaceByConnType is the authoritative set of socket interface
-// indexes a native range may be placed on, per connection type. It is defined
-// only for models whose LAN port set is a known closed set; connection types
-// absent from this map fall back to the coarse connTypesWithInterfaceIndex
-// allow-list (plus the create-time rollback safety net).
+// indexes a native range may be placed on, per physical connection type
+// (see the "Exchanging Socket Ports" KB article):
+//   - X1500: LAN1 (default) can only be exchanged with LAN2.
+//   - X1600 / X1600_LTE: port 1 is the primary WAN and cannot be exchanged;
+//     ports 2-8 support the LAN destination. USB and LTE ports are WAN only.
+//   - X1700: port 1 is the primary WAN; ports 2-8 and the add-on card ports
+//     support the LAN destination. Add-on ports are limited to the interface
+//     IDs the API accepts (up to INT_12).
 //
-// This exists to reject cross-model mistakes up front — e.g. an INT_5 index
-// (the X1600/X1700 native-LAN default) copied onto a SOCKET_X1500, which has no
-// INT_* ports and whose native LAN lives on LAN1/LAN2. Without this, such a
-// config creates a site and only fails later at exchangeSocketPorts ("socket
-// interface not found for interfaceId INT_5").
+// vSocket connection types support no port exchange, so they are absent here
+// and any non-default index is rejected by the connTypesWithInterfaceIndex
+// allow-list.
+//
+// This rejects cross-model mistakes up front — e.g. an INT_5 index (the X1600
+// native-LAN default) copied onto a SOCKET_X1500. Without it, such a config
+// creates a site and only fails later at exchangeSocketPorts ("socket interface
+// not found for interfaceId INT_5").
 var NativeRangeInterfaceByConnType = map[cato_models.SiteConnectionTypeEnum][]cato_models.SocketInterfaceIDEnum{
 	cato_models.SiteConnectionTypeEnumSocketX1500: {
 		cato_models.SocketInterfaceIDEnumLan1,
 		cato_models.SocketInterfaceIDEnumLan2,
 	},
+	cato_models.SiteConnectionTypeEnumSocketX1600:    x1600NativeRangeInterfaces,
+	cato_models.SiteConnectionTypeEnumSocketX1600Lte: x1600NativeRangeInterfaces,
+	cato_models.SiteConnectionTypeEnumSocketX1700: append(slices.Clone(x1600NativeRangeInterfaces),
+		cato_models.SocketInterfaceIDEnumInt9,
+		cato_models.SocketInterfaceIDEnumInt10,
+		cato_models.SocketInterfaceIDEnumInt11,
+		cato_models.SocketInterfaceIDEnumInt12,
+	),
+}
+
+// x1600NativeRangeInterfaces are the built-in ports 2-8 shared by X1600,
+// X1600_LTE and X1700 models.
+var x1600NativeRangeInterfaces = []cato_models.SocketInterfaceIDEnum{
+	cato_models.SocketInterfaceIDEnumInt2,
+	cato_models.SocketInterfaceIDEnumInt3,
+	cato_models.SocketInterfaceIDEnumInt4,
+	cato_models.SocketInterfaceIDEnumInt5,
+	cato_models.SocketInterfaceIDEnumInt6,
+	cato_models.SocketInterfaceIDEnumInt7,
+	cato_models.SocketInterfaceIDEnumInt8,
 }
 
 type nativeInterfaceDetails struct {

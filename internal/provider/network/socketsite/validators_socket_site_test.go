@@ -98,9 +98,88 @@ func TestCheckInterfaceIndexValidPerConnType(t *testing.T) {
 			interfaceIndex: types.StringValue("INT_5"),
 			wantError:      true,
 		},
+		"X1500 WAN1 rejected": {
+			connectionType: cato_models.SiteConnectionTypeEnumSocketX1500,
+			interfaceIndex: types.StringValue("WAN1"),
+			wantError:      true,
+		},
 		"X1600 INT_5 default ok": {
 			connectionType: cato_models.SiteConnectionTypeEnumSocketX1600,
 			interfaceIndex: types.StringValue("INT_5"),
+		},
+		"X1600 INT_2 ok": {
+			connectionType: cato_models.SiteConnectionTypeEnumSocketX1600,
+			interfaceIndex: types.StringValue("INT_2"),
+		},
+		"X1600 INT_8 ok": {
+			connectionType: cato_models.SiteConnectionTypeEnumSocketX1600,
+			interfaceIndex: types.StringValue("INT_8"),
+		},
+		"X1600 INT_1 rejected (primary WAN port)": {
+			connectionType: cato_models.SiteConnectionTypeEnumSocketX1600,
+			interfaceIndex: types.StringValue("INT_1"),
+			wantError:      true,
+		},
+		"X1600 INT_9 rejected (no such port)": {
+			connectionType: cato_models.SiteConnectionTypeEnumSocketX1600,
+			interfaceIndex: types.StringValue("INT_9"),
+			wantError:      true,
+		},
+		"X1600 LAN1 rejected (cross-model)": {
+			connectionType: cato_models.SiteConnectionTypeEnumSocketX1600,
+			interfaceIndex: types.StringValue("LAN1"),
+			wantError:      true,
+		},
+		"X1600 USB1 rejected": {
+			connectionType: cato_models.SiteConnectionTypeEnumSocketX1600,
+			interfaceIndex: types.StringValue("USB1"),
+			wantError:      true,
+		},
+		"X1600_LTE INT_6 ok": {
+			connectionType: cato_models.SiteConnectionTypeEnumSocketX1600Lte,
+			interfaceIndex: types.StringValue("INT_6"),
+		},
+		"X1600_LTE INT_10 rejected (no such port)": {
+			connectionType: cato_models.SiteConnectionTypeEnumSocketX1600Lte,
+			interfaceIndex: types.StringValue("INT_10"),
+			wantError:      true,
+		},
+		"X1600_LTE LTE rejected": {
+			connectionType: cato_models.SiteConnectionTypeEnumSocketX1600Lte,
+			interfaceIndex: types.StringValue("LTE"),
+			wantError:      true,
+		},
+		"X1700 INT_3 default ok": {
+			connectionType: cato_models.SiteConnectionTypeEnumSocketX1700,
+			interfaceIndex: types.StringValue("INT_3"),
+		},
+		"X1700 INT_5 ok": {
+			connectionType: cato_models.SiteConnectionTypeEnumSocketX1700,
+			interfaceIndex: types.StringValue("INT_5"),
+		},
+		"X1700 INT_12 add-on port ok": {
+			connectionType: cato_models.SiteConnectionTypeEnumSocketX1700,
+			interfaceIndex: types.StringValue("INT_12"),
+		},
+		"X1700 INT_1 rejected (primary WAN port)": {
+			connectionType: cato_models.SiteConnectionTypeEnumSocketX1700,
+			interfaceIndex: types.StringValue("INT_1"),
+			wantError:      true,
+		},
+		"X1700 LAN2 rejected (cross-model)": {
+			connectionType: cato_models.SiteConnectionTypeEnumSocketX1700,
+			interfaceIndex: types.StringValue("LAN2"),
+			wantError:      true,
+		},
+		"VSOCKET_KVM INT_2 rejected (no port exchange on vSockets)": {
+			connectionType: cato_models.SiteConnectionTypeEnumVsocketKvm,
+			interfaceIndex: types.StringValue("INT_2"),
+			wantError:      true,
+		},
+		"SOCKET_ESX1500 LAN2 rejected (no port exchange on vSockets)": {
+			connectionType: cato_models.SiteConnectionTypeEnumSocketEsx1500,
+			interfaceIndex: types.StringValue("LAN2"),
+			wantError:      true,
 		},
 		"no interface_index is skipped": {
 			connectionType: cato_models.SiteConnectionTypeEnumSocketX1500,
@@ -120,6 +199,27 @@ func TestCheckInterfaceIndexValidPerConnType(t *testing.T) {
 				t.Fatalf("expected error=%t, got err=%v diags=%+v", tt.wantError, err, diags)
 			}
 		})
+	}
+}
+
+// Every connection type that allows a non-default interface_index must have an
+// authoritative per-model index set, and that set must contain the model's
+// default native-LAN interface.
+func TestNativeRangeInterfaceByConnTypeCoversPhysicalModels(t *testing.T) {
+	t.Parallel()
+
+	for _, connType := range connTypesWithInterfaceIndex {
+		validIndexes, ok := NativeRangeInterfaceByConnType[connType]
+		require.Truef(t, ok, "missing valid interface indexes for %s", connType)
+
+		defaultIndex, ok := InterfaceByConnType[connType]
+		require.Truef(t, ok, "missing default interface index for %s", connType)
+		require.Containsf(t, validIndexes, defaultIndex,
+			"default interface index %s is not in the valid set for %s", defaultIndex, connType)
+
+		for _, idx := range validIndexes {
+			require.Truef(t, idx.IsValid(), "%s is not a valid SocketInterfaceIDEnum (%s)", idx, connType)
+		}
 	}
 }
 
