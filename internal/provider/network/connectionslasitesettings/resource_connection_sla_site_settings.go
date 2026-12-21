@@ -171,10 +171,12 @@ func (r *siteSettingsResource) apply(
 	if changed {
 		current = r.writeSite(ctx, siteID, input, groups, previous, diags)
 	}
-	nc.CheckSLAMode(groups, current, diags)
-	if !diags.HasError() {
-		diags.Append(state.Set(ctx, r.model(siteID, projectGroups(current, groups)))...)
+	if diags.HasError() {
+		return
 	}
+	// Record the confirmed ownership even if the mode derived by the API differs from the request.
+	diags.Append(state.Set(ctx, r.model(siteID, projectGroups(current, groups)))...)
+	nc.CheckSLAMode(groups, current, diags)
 }
 
 func (r *siteSettingsResource) writeSite(

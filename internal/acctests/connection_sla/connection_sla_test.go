@@ -21,9 +21,10 @@ import (
 	"github.com/catonetworks/terraform-provider-cato/internal/acctests/acc"
 )
 
-func TestAccConnectionSLA(t *testing.T) {
-	if os.Getenv("TFACC_ENABLE_CONNECTION_SLA_CRUD") != "true" {
-		t.Skip("set TFACC_ENABLE_CONNECTION_SLA_CRUD=true for a disposable test account and site")
+func liveClient(t *testing.T) *cato.Client {
+	t.Helper()
+	if os.Getenv("TF_ACC") != "1" || os.Getenv("TFACC_ENABLE_CONNECTION_SLA_CRUD") != "true" {
+		t.Skip("set TF_ACC=1 and TFACC_ENABLE_CONNECTION_SLA_CRUD=true for a disposable test account and site")
 	}
 	acc.CheckCMAVars(t)()
 	require.NotEmpty(t, acc.CatoAccountID)
@@ -35,11 +36,15 @@ func TestAccConnectionSLA(t *testing.T) {
 	require.Nil(t, endpoint.User)
 	require.Equal(t, "true", os.Getenv("DISABLE_POLICY_RULE_CLEANUP"))
 	require.Empty(t, os.Getenv("TF_ACC_MOCK"))
-	siteID := os.Getenv("TFACC_CONNECTION_SLA_SITE_ID")
-	require.Regexp(t, regexp.MustCompile(`^\d+$`), siteID)
-
 	sdk, err := cato.New(acc.CatoEndpoint, acc.CatoToken, acc.CatoAccountID, &http.Client{Timeout: time.Minute}, nil)
 	require.NoError(t, err)
+	return sdk
+}
+
+func TestAccConnectionSLA(t *testing.T) {
+	sdk := liveClient(t)
+	siteID := os.Getenv("TFACC_CONNECTION_SLA_SITE_ID")
+	require.Regexp(t, regexp.MustCompile(`^\d+$`), siteID)
 	f := liveSLA{sdk: sdk, accountID: acc.CatoAccountID, siteID: siteID}
 	originalAccount, err := f.account(t.Context())
 	require.NoError(t, err)

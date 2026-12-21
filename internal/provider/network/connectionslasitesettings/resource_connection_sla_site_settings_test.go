@@ -34,7 +34,11 @@ func testSiteResource(t *testing.T, handler func(slaRequest) string) (*siteSetti
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		assert.Equal(t, `"12345"`, string(body.Variables["accountId"]))
+		account := body.Variables["accountId"]
+		if strings.HasPrefix(body.Query, "query entityLookup") {
+			account = body.Variables["accountID"]
+		}
+		assert.Equal(t, `"12345"`, string(account))
 		assert.Equal(t, "12345", r.Header.Get("x-account-id"))
 		w.Header().Set("Content-Type", "application/json")
 		_, err := fmt.Fprint(w, handler(body))
@@ -198,4 +202,89 @@ func TestSiteRejectsSilentAdoption(t *testing.T) {
 	r.Create(t.Context(), resource.CreateRequest{Config: tfsdk.Config{Schema: state.Schema, Raw: plan.Raw}, Plan: plan}, &created)
 	require.True(t, created.Diagnostics.HasError())
 	require.True(t, created.State.Raw.IsNull())
+}
+
+func TestSiteCreateRecordsOverrideWhenCustomResolvesToSmart(t *testing.T) {
+	t.Parallel()
+	live := "null"
+	writes := 0
+	r, state := testSiteResource(t, func(request slaRequest) string {
+		if strings.HasPrefix(request.Query, "mutation ") {
+			writes++
+			assert.JSONEq(t, `{"siteSettings":[{"site":{"by":"ID","input":"9876"},"activeActiveThresholds":{"overrideAccount":true,"mode":"CUSTOM","latencyMs":100}}]}`, string(request.Variables["networkConfigConnectionSlaUpdateSiteSettingsInput"]))
+			live = siteFixture(`"activeActiveThresholds":{"mode":"SMART","latencyMs":100}`, keepaliveJSON)
+			return siteResponse("updateSiteSettings", `{"siteSettings":[`+live+`]}`)
+		}
+		return siteResponse("siteSettings", live)
+	})
+	fields := map[string]attr.Value{
+		"mode": types.StringValue("CUSTOM"), "latency_ms": types.Int64Value(100),
+		"packet_loss_percent": types.Int64Null(), "jitter_ms": types.Int64Null(),
+		"exclude_link": types.BoolNull(), "exclusion_duration_seconds": types.Int64Null(),
+	}
+	plan := tfsdk.Plan{Schema: state.Schema}
+	configure := func() {
+		t.Helper()
+		groups := nc.SLAObjects(map[nc.SLAGroup]map[string]attr.Value{nc.SLAActiveActive: fields})
+		require.False(t, plan.Set(t.Context(), r.model("9876", groups)).HasError())
+	}
+	configure()
+	created := resource.CreateResponse{State: state}
+	r.Create(t.Context(), resource.CreateRequest{Config: tfsdk.Config{Schema: state.Schema, Raw: plan.Raw}, Plan: plan}, &created)
+	require.True(t, created.Diagnostics.HasError())
+	require.Equal(t, "Settings resolve to SMART", created.Diagnostics.Errors()[0].Summary())
+	var saved siteSettingsModel
+	require.False(t, created.State.Get(t.Context(), &saved).HasError())
+	require.Equal(t, "9876", saved.SiteID.ValueString())
+	require.Equal(t, types.StringValue("SMART"), saved.ActiveActive.Attributes()["mode"])
+	require.True(t, saved.Keepalive.IsNull(), "do not adopt unrelated overrides on error")
+
+	fields["mode"] = types.StringNull()
+	configure()
+	updated := resource.UpdateResponse{State: created.State}
+	r.Update(t.Context(), resource.UpdateRequest{
+		Config: tfsdk.Config{Schema: state.Schema, Raw: plan.Raw}, Plan: plan, State: created.State,
+	}, &updated)
+	require.False(t, updated.Diagnostics.HasError(), updated.Diagnostics)
+	require.Equal(t, 1, writes, "corrected configuration already matches the persisted override")
+}
+
+func TestSiteDeletedParent(t *testing.T) {
+	t.Parallel()
+	for name, lookup := range map[string]string{
+		"absent":    `{"data":{"entityLookup":{"items":[],"total":0}}}`,
+		"present":   `{"data":{"entityLookup":{"items":[{"entity":{"id":"9876"}}],"total":1}}}`,
+		"malformed": `{"data":{"entityLookup":{"items":[],"total":1}}}`,
+		"denied":    `{"errors":[{"message":"Forbidden","extensions":{"code":"FORBIDDEN"}}]}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			lookups := 0
+			r, state := testSiteResource(t, func(request slaRequest) string {
+				if strings.HasPrefix(request.Query, "query entityLookup") {
+					lookups++
+					assert.JSONEq(t, `["9876"]`, string(request.Variables["entityIDs"]))
+					assert.JSONEq(t, `"site"`, string(request.Variables["type"]))
+					return lookup
+				}
+				assert.True(t, strings.HasPrefix(request.Query, "query networkConfigConnectionSlaSiteSettings"), "deleted-parent handling must not mutate")
+				return `{"errors":[{"message":"Downstream failure","path":["networkConfig","connectionSla","siteSettings"],"extensions":{"code":"DOWNSTREAM_SERVICE_ERROR"}}]}`
+			})
+			require.False(t, state.Set(t.Context(), r.model("9876", testGroups(nc.SLALastResort, "activate_after_seconds", 0))).HasError())
+			refreshed := resource.ReadResponse{State: state}
+			r.Read(t.Context(), resource.ReadRequest{State: state}, &refreshed)
+			deleted := resource.DeleteResponse{State: state}
+			r.Delete(t.Context(), resource.DeleteRequest{State: state}, &deleted)
+			require.Equal(t, 2, lookups)
+			if name == "absent" {
+				require.False(t, refreshed.Diagnostics.HasError(), refreshed.Diagnostics)
+				require.True(t, refreshed.State.Raw.IsNull())
+				require.False(t, deleted.Diagnostics.HasError(), deleted.Diagnostics)
+			} else {
+				require.True(t, refreshed.Diagnostics.HasError())
+				require.Equal(t, state.Raw, refreshed.State.Raw)
+				require.True(t, deleted.Diagnostics.HasError())
+			}
+		})
+	}
 }
