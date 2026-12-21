@@ -1,0 +1,110 @@
+Attributes:
+- Name: active_active_thresholds
+  Description: Active-active failover thresholds and link exclusion.
+  Type: nested
+  Mode: optional_computed
+  Attributes:
+  - Name: exclude_link
+    Description: Exclude an impaired link. Disabling clears the exclusion duration.
+    Type: bool
+    Mode: optional_computed
+  - Name: exclusion_duration_seconds
+    Description: Exclusion duration in seconds (10–1200). Required when exclusion is enabled.
+    Type: int64
+    Mode: optional_computed
+  - Name: jitter_ms
+    Description: Jitter threshold in milliseconds (10–500).
+    Type: int64
+    Mode: optional_computed
+  - Name: latency_ms
+    Description: Latency threshold in milliseconds (10–1000).
+    Type: int64
+    Mode: optional_computed
+  - Name: mode
+    Description: SMART resets automatic thresholds. CUSTOM uses supplied thresholds. The API derives the saved mode.
+    Type: string
+    Mode: optional_computed
+    Hints:
+    - enum=NetworkConfigConnectionSLAMode
+  - Name: packet_loss_percent
+    Description: Packet-loss threshold (1–50 percent).
+    Type: int64
+    Mode: optional_computed
+- Name: active_passive_thresholds
+  Description: Active-passive failover thresholds.
+  Type: nested
+  Mode: optional_computed
+  Attributes:
+  - Name: average_latency_ms
+    Description: Average latency threshold in milliseconds (1–8388607).
+    Type: int64
+    Mode: optional_computed
+  - Name: average_latency_time_window_percent
+    Description: Evaluation window above the latency threshold (1–100 percent).
+    Type: int64
+    Mode: optional_computed
+  - Name: evaluation_period_seconds
+    Description: Evaluation period in seconds (20–8388607).
+    Type: int64
+    Mode: optional_computed
+  - Name: mode
+    Description: SMART resets automatic thresholds. CUSTOM uses supplied thresholds. The API derives the saved mode.
+    Type: string
+    Mode: optional_computed
+    Hints:
+    - enum=NetworkConfigConnectionSLAMode
+  - Name: packet_loss_percent
+    Description: Packet-loss threshold (1–100 percent).
+    Type: int64
+    Mode: optional_computed
+  - Name: packet_loss_time_window_percent
+    Description: Evaluation window above the packet-loss threshold (1–100 percent).
+    Type: int64
+    Mode: optional_computed
+- Name: id
+  Description: The provider account ID used for import.
+  Type: string
+  Mode: computed
+- Name: keepalive
+  Description: Connection keepalive intervals.
+  Type: nested
+  Mode: optional_computed
+  Attributes:
+  - Name: last_resort_interval_seconds
+    Description: Last-resort interval in seconds (1–32767).
+    Type: int64
+    Mode: optional_computed
+  - Name: primary_interval_seconds
+    Description: Primary interval in seconds (1–32767).
+    Type: int64
+    Mode: optional_computed
+  - Name: secondary_interval_seconds
+    Description: Secondary interval in seconds (1–32767).
+    Type: int64
+    Mode: optional_computed
+- Name: last_resort_link
+  Description: Last-resort link activation.
+  Type: nested
+  Mode: optional_computed
+  Attributes:
+  - Name: activate_after_seconds
+    Description: Time in seconds before activating the last-resort link (0–32767).
+    Type: int64
+    Mode: optional_computed
+- Name: reconnect_to_preferred_pop
+  Description: Reconnection to the preferred PoP.
+  Type: nested
+  Mode: optional_computed
+  Attributes:
+  - Name: enabled
+    Description: Reconnect to the preferred PoP. Disabling preserves the interval.
+    Type: bool
+    Mode: optional_computed
+  - Name: interval_minutes
+    Description: Reconnection interval in minutes (1–139810).
+    Type: int64
+    Mode: optional_computed
+- Name: settings_id
+  Description: The opaque Connection SLA settings ID returned by the API.
+  Type: string
+  Mode: computed

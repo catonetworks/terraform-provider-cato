@@ -96,6 +96,10 @@
     "cloud_interconnect_site": {
       "seconds": 25.82
     },
+    "connection_sla": {
+      "seconds": 0,
+      "measurement_status": "estimated_skipped"
+    },
     "custom_application": {
       "seconds": 8.4
     },

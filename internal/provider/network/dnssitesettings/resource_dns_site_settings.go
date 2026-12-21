@@ -63,7 +63,7 @@ func (r *siteSettingsResource) Read(ctx context.Context, req resource.ReadReques
 	ref := models.SiteRefInput{By: models.ObjectRefByID, Input: state.ID.ValueString()}
 	result, err := r.resourceAPI().NetworkConfigDNSSiteSettings(ctx, r.client.AccountId, ref)
 	if err != nil {
-		absent, lookupErr := confirmParentAbsent(ctx, r.resourceAPI(), r.client.AccountId, state.ID.ValueString(), "siteSettings", err)
+		absent, lookupErr := nc.ConfirmSiteParentAbsent(ctx, r.resourceAPI(), r.client.AccountId, state.ID.ValueString(), "siteSettings", err)
 		if absent {
 			resp.State.RemoveResource(ctx)
 		} else {
@@ -104,7 +104,9 @@ func (r *siteSettingsResource) Delete(ctx context.Context, req resource.DeleteRe
 	result, err := r.resourceAPI().NetworkConfigDNSRemoveSiteSettings(ctx, r.client.AccountId, input)
 	if err != nil {
 		if !nc.IsNotFound(err, "removeSiteSettings") {
-			absent, lookupErr := confirmParentAbsent(ctx, r.resourceAPI(), r.client.AccountId, state.ID.ValueString(), "removeSiteSettings", err)
+			absent, lookupErr := nc.ConfirmSiteParentAbsent(
+				ctx, r.resourceAPI(), r.client.AccountId, state.ID.ValueString(), "removeSiteSettings", err,
+			)
 			if !absent {
 				nc.APIError(&resp.Diagnostics, "removeSiteSettings", lookupErr)
 			}
