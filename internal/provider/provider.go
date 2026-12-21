@@ -45,6 +45,8 @@ import (
 	allocatedipres "github.com/catonetworks/terraform-provider-cato/internal/provider/network/allocatedip"
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/network/cloudinterconnectphysicalconnection"
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/network/cloudinterconnectsite"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/network/connectionslasettings"
+	"github.com/catonetworks/terraform-provider-cato/internal/provider/network/connectionslasitesettings"
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/network/data_sources/accountsnapshotsite"
 	"github.com/catonetworks/terraform-provider-cato/internal/provider/network/data_sources/allocatedip"
 	dhcprelaygroupds "github.com/catonetworks/terraform-provider-cato/internal/provider/network/data_sources/dhcprelaygroup"
@@ -728,6 +730,8 @@ func (p *catoProvider) DataSources(_ context.Context) []func() datasource.DataSo
 func (p *catoProvider) Resources(_ context.Context) []func() resource.Resource {
 	resources := []func() resource.Resource{
 		account.NewAccountResource,
+		connectionslasettings.NewConnectionSLASettingsResource,
+		connectionslasitesettings.NewConnectionSLASiteSettingsResource,
 		dnssettings.NewDNSSettingsResource,
 		dnssitesettings.NewDNSSiteSettingsResource,
 		dnsforwardingrule.NewDNSForwardingRuleResource,
