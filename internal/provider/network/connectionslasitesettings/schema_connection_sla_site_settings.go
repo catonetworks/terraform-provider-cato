@@ -14,7 +14,12 @@ import (
 )
 
 func (r *siteSettingsResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
-	resp.Schema.Description = "Manages configured Connection SLA override groups for one site. Connection SLA VIEW permission is required for refresh and import, and EDIT permission is required for updates and destroy. Import adopts every existing override group. Removing an adopted group or destroying the resource restores inheritance for groups the resource manages. Refresh detects drift in managed groups. Other groups retain their existing overrides."
+	resp.Schema.Description = "Manages configured Connection SLA override groups for one site. " +
+		"Connection SLA VIEW permission is required for refresh and import, and EDIT permission is required for updates and destroy. " +
+		"Import adopts every existing override group. " +
+		"Removing an adopted group or destroying the resource restores inheritance for groups the resource manages. " +
+		"Refresh detects drift in managed groups. " +
+		"Other groups retain their existing overrides."
 	resp.Schema.Attributes = nc.SLAAttributes(false)
 	id := nc.IDAttribute()
 	id.Description = "The numeric site ID used for import."

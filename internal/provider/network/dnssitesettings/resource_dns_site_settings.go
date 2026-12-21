@@ -104,7 +104,9 @@ func (r *siteSettingsResource) Delete(ctx context.Context, req resource.DeleteRe
 	result, err := r.resourceAPI().NetworkConfigDNSRemoveSiteSettings(ctx, r.client.AccountId, input)
 	if err != nil {
 		if !nc.IsNotFound(err, "removeSiteSettings") {
-			absent, lookupErr := nc.ConfirmSiteParentAbsent(ctx, r.resourceAPI(), r.client.AccountId, state.ID.ValueString(), "removeSiteSettings", err)
+			absent, lookupErr := nc.ConfirmSiteParentAbsent(
+				ctx, r.resourceAPI(), r.client.AccountId, state.ID.ValueString(), "removeSiteSettings", err,
+			)
 			if !absent {
 				nc.APIError(&resp.Diagnostics, "removeSiteSettings", lookupErr)
 			}

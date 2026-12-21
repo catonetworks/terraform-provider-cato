@@ -29,8 +29,9 @@ func slaBool(description string) slaField {
 
 var slaMode = slaField{schema.StringAttribute{
 	Optional: true, Computed: true,
-	Description: "SMART resets the group to automatic thresholds. CUSTOM uses supplied thresholds. The API derives the mode from the resulting values.",
-	Validators:  []validator.String{stringvalidator.OneOf("SMART", "CUSTOM")},
+	Description: "SMART resets the group to automatic thresholds. CUSTOM uses supplied thresholds. " +
+		"The API derives the mode from the resulting values.",
+	Validators: []validator.String{stringvalidator.OneOf("SMART", "CUSTOM")},
 }, types.StringType}
 
 type SLAGroup string

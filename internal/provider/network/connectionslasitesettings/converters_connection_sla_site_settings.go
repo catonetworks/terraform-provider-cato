@@ -59,13 +59,17 @@ func slaModeValue(value *models.NetworkConfigConnectionSLAMode) types.String {
 	return types.StringValue(string(*value))
 }
 
-func buildSitePatch(siteID string, config, previous, current nc.SLAGroups) (models.NetworkConfigConnectionSLAUpdateSiteSettingsInput, bool) {
+func buildSitePatch(
+	siteID string, config, previous, current nc.SLAGroups,
+) (models.NetworkConfigConnectionSLAUpdateSiteSettingsInput, bool) {
 	site := &models.NetworkConfigConnectionSLASiteSettingsUpdateInput{
 		Site: &models.SiteRefInput{By: models.ObjectRefByID, Input: siteID},
 	}
 	configured, managed, remote := config.Objects(), previous.Objects(), current.Objects()
 	changed := false
-	if override, patch := siteGroupPatch(configured[nc.SLAActivePassive], managed[nc.SLAActivePassive], remote[nc.SLAActivePassive]); override != nil {
+	if override, patch := siteGroupPatch(
+		configured[nc.SLAActivePassive], managed[nc.SLAActivePassive], remote[nc.SLAActivePassive],
+	); override != nil {
 		site.ActivePassiveThresholds = &models.NetworkConfigConnectionSLASiteActivePassiveThresholdsInput{
 			OverrideAccount:                 override,
 			Mode:                            nc.SLAModePointer(patch["mode"]),
@@ -77,7 +81,9 @@ func buildSitePatch(siteID string, config, previous, current nc.SLAGroups) (mode
 		}
 		changed = true
 	}
-	if override, patch := siteGroupPatch(configured[nc.SLAActiveActive], managed[nc.SLAActiveActive], remote[nc.SLAActiveActive]); override != nil {
+	if override, patch := siteGroupPatch(
+		configured[nc.SLAActiveActive], managed[nc.SLAActiveActive], remote[nc.SLAActiveActive],
+	); override != nil {
 		site.ActiveActiveThresholds = &models.NetworkConfigConnectionSLASiteActiveActiveThresholdsInput{
 			OverrideAccount:          override,
 			Mode:                     nc.SLAModePointer(patch["mode"]),
@@ -89,7 +95,9 @@ func buildSitePatch(siteID string, config, previous, current nc.SLAGroups) (mode
 		}
 		changed = true
 	}
-	if override, patch := siteGroupPatch(configured[nc.SLAKeepalive], managed[nc.SLAKeepalive], remote[nc.SLAKeepalive]); override != nil {
+	if override, patch := siteGroupPatch(
+		configured[nc.SLAKeepalive], managed[nc.SLAKeepalive], remote[nc.SLAKeepalive],
+	); override != nil {
 		site.Keepalive = &models.NetworkConfigConnectionSLASiteKeepaliveInput{
 			OverrideAccount:           override,
 			PrimaryIntervalSeconds:    nc.SLAIntPointer(patch["primary_interval_seconds"]),
@@ -98,14 +106,18 @@ func buildSitePatch(siteID string, config, previous, current nc.SLAGroups) (mode
 		}
 		changed = true
 	}
-	if override, patch := siteGroupPatch(configured[nc.SLALastResort], managed[nc.SLALastResort], remote[nc.SLALastResort]); override != nil {
+	if override, patch := siteGroupPatch(
+		configured[nc.SLALastResort], managed[nc.SLALastResort], remote[nc.SLALastResort],
+	); override != nil {
 		site.LastResortLink = &models.NetworkConfigConnectionSLASiteLastResortLinkInput{
 			OverrideAccount:      override,
 			ActivateAfterSeconds: nc.SLAIntPointer(patch["activate_after_seconds"]),
 		}
 		changed = true
 	}
-	if override, patch := siteGroupPatch(configured[nc.SLAReconnect], managed[nc.SLAReconnect], remote[nc.SLAReconnect]); override != nil {
+	if override, patch := siteGroupPatch(
+		configured[nc.SLAReconnect], managed[nc.SLAReconnect], remote[nc.SLAReconnect],
+	); override != nil {
 		site.ReconnectToPreferredPop = &models.NetworkConfigConnectionSLASiteReconnectToPreferredPopInput{
 			OverrideAccount: override,
 			Enabled:         nc.SLABoolPointer(patch["enabled"]),

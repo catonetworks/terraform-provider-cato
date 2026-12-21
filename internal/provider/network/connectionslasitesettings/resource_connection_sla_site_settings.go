@@ -139,7 +139,10 @@ func (r *siteSettingsResource) readSite(ctx context.Context, siteID string, diag
 	return readGroups(item), true
 }
 
-func (r *siteSettingsResource) apply(ctx context.Context, config tfsdk.Config, plan tfsdk.Plan, previous nc.SLAGroups, state *tfsdk.State, diags *diag.Diagnostics) {
+func (r *siteSettingsResource) apply(
+	ctx context.Context, config tfsdk.Config, plan tfsdk.Plan,
+	previous nc.SLAGroups, state *tfsdk.State, diags *diag.Diagnostics,
+) {
 	var configured, planned siteSettingsModel
 	diags.Append(config.Get(ctx, &configured)...)
 	diags.Append(plan.Get(ctx, &planned)...)
@@ -174,7 +177,10 @@ func (r *siteSettingsResource) apply(ctx context.Context, config tfsdk.Config, p
 	}
 }
 
-func (r *siteSettingsResource) writeSite(ctx context.Context, siteID string, input models.NetworkConfigConnectionSLAUpdateSiteSettingsInput, configured, previous nc.SLAGroups, diags *diag.Diagnostics) nc.SLAGroups {
+func (r *siteSettingsResource) writeSite(
+	ctx context.Context, siteID string, input models.NetworkConfigConnectionSLAUpdateSiteSettingsInput,
+	configured, previous nc.SLAGroups, diags *diag.Diagnostics,
+) nc.SLAGroups {
 	result, err := r.resourceAPI().NetworkConfigConnectionSLAUpdateSiteSettings(ctx, r.client.AccountId, input)
 	if err != nil {
 		// Preserve state. A subsequent operation will read before it attempts another write.
