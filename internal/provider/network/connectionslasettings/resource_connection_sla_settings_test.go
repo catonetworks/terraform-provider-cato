@@ -59,7 +59,7 @@ func testAccountResource(t *testing.T, handler func(slaRequest) string) (*settin
 }
 
 func accountResponse(leaf, payload string) string {
-	return fmt.Sprintf(`{"data":{"networkConfig":{"connectionSla":{"%s":%s}}}}`, leaf, payload)
+	return fmt.Sprintf(`{"data":{"networkConfig":{"connectionSla":{%q:%s}}}}`, leaf, payload)
 }
 
 func accountConfig(t *testing.T, state tfsdk.State, groups nc.SLAGroups) (tfsdk.Config, tfsdk.Plan) {

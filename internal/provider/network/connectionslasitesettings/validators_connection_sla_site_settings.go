@@ -11,7 +11,7 @@ import (
 	nc "github.com/catonetworks/terraform-provider-cato/internal/provider/shared/networkconfig"
 )
 
-var siteIDPattern = regexp.MustCompile(`^[1-9][0-9]*$`)
+var siteIDPattern = regexp.MustCompile(`^[1-9]\d*$`)
 
 func (r *siteSettingsResource) ValidateConfig(
 	ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse,

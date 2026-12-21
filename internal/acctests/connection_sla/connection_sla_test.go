@@ -36,7 +36,7 @@ func TestAccConnectionSLA(t *testing.T) {
 	require.Equal(t, "true", os.Getenv("DISABLE_POLICY_RULE_CLEANUP"))
 	require.Empty(t, os.Getenv("TF_ACC_MOCK"))
 	siteID := os.Getenv("TFACC_CONNECTION_SLA_SITE_ID")
-	require.Regexp(t, regexp.MustCompile(`^[0-9]+$`), siteID)
+	require.Regexp(t, regexp.MustCompile(`^\d+$`), siteID)
 
 	sdk, err := cato.New(acc.CatoEndpoint, acc.CatoToken, acc.CatoAccountID, &http.Client{Timeout: time.Minute}, nil)
 	require.NoError(t, err)

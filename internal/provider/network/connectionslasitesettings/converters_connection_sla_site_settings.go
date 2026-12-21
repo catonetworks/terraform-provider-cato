@@ -130,20 +130,20 @@ func buildSitePatch(
 	}, changed
 }
 
-func siteGroupPatch(config, previous, current types.Object) (*bool, map[string]attr.Value) {
+func siteGroupPatch(config, previous, current types.Object) (override *bool, patch map[string]attr.Value) {
 	if config.IsNull() {
 		if !previous.IsNull() && !current.IsNull() {
-			override := false
-			return &override, nil
+			inherit := false
+			return &inherit, nil
 		}
 		return nil, nil
 	}
-	patch := nc.SLAPatch(config, current)
+	patch = nc.SLAPatch(config, current)
 	if len(patch) == 0 && !current.IsNull() {
 		return nil, nil
 	}
-	override := true
-	return &override, patch
+	enable := true
+	return &enable, patch
 }
 
 // projectGroups keeps only previously managed or newly configured override groups.

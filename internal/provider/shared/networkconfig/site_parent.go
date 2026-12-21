@@ -31,7 +31,7 @@ func SiteExists(ctx context.Context, c *catoclient.ProviderSDKClient, accountID,
 	return false, fmt.Errorf("site lookup returned unexpected items or total")
 }
 
-// Backend wrappers do not distinguish a deleted site from other failures.
+// ConfirmSiteParentAbsent checks for a deleted site when the backend returns a generic error.
 func ConfirmSiteParentAbsent(ctx context.Context, client interface {
 	SiteExists(context.Context, string, string) (bool, error)
 }, accountID, siteID, leaf string, operationErr error) (bool, error) {

@@ -57,7 +57,7 @@ const (
 )
 
 func siteResponse(leaf, payload string) string {
-	return fmt.Sprintf(`{"data":{"networkConfig":{"connectionSla":{"%s":%s}}}}`, leaf, payload)
+	return fmt.Sprintf(`{"data":{"networkConfig":{"connectionSla":{%q:%s}}}}`, leaf, payload)
 }
 
 func siteFixture(groups ...string) string {

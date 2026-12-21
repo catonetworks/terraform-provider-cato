@@ -34,16 +34,14 @@ func ValidateSLAConfig(groups SLAGroups, site bool, diags *diag.Diagnostics) {
 			continue
 		}
 		fields := group.Attributes()
+		mode, _ := fields["mode"].(types.String)
 		configured := false
 		for key, value := range fields {
 			if value.IsNull() {
 				continue
 			}
 			configured = true
-			if smart, ok := fields["mode"].(types.String); ok && smart.ValueString() == "SMART" && key != "mode" {
-				if flag, ok := value.(types.Bool); value.IsUnknown() || (ok && !flag.ValueBool()) {
-					continue
-				}
+			if mode.ValueString() == "SMART" && conflictsWithSMART(key, value) {
 				diags.AddAttributeError(path.Root(string(name)).AtName(key), "Invalid SMART settings",
 					"SMART resets the thresholds. Omit numeric fields and leave link exclusion disabled.")
 			}
@@ -55,6 +53,14 @@ func ValidateSLAConfig(groups SLAGroups, site bool, diags *diag.Diagnostics) {
 	if site && !present {
 		diags.AddError("No Connection SLA overrides", "Configure at least one settings group.")
 	}
+}
+
+func conflictsWithSMART(field string, value attr.Value) bool {
+	if field == "mode" || value.IsUnknown() {
+		return false
+	}
+	flag, ok := value.(types.Bool)
+	return !ok || flag.ValueBool()
 }
 
 // CheckSLAMode reports when explicit CUSTOM settings resolve to SMART defaults.
